@@ -1,0 +1,41 @@
+import Foundation
+import RadarCore
+
+/// Example data for a look at the app without a calendar: start it with the launch argument `-demo`.
+/// Nothing of it is saved.
+enum Demo {
+    static let isOn = ProcessInfo.processInfo.arguments.contains("-demo")
+
+    private static func day(_ offset: Int, _ hour: Int = 0) -> Date {
+        let start = Calendar.current.startOfDay(for: Date())
+        return Calendar.current.date(byAdding: .hour, value: offset * 24 + hour, to: start) ?? start
+    }
+
+    static var store: Store {
+        var store = Store()
+        store.settings.workCalendarIDs = ["work"]
+        store.settings.familyCalendarIDs = ["family"]
+        let weekday = Calendar.current.component(.weekday, from: Date())
+        store.kidItems = [
+            KidItem(child: "Sam", title: "basketball", weekday: weekday, hour: 16, minute: 45, owner: .me, pausedDuringHolidays: true, endHour: 18, endMinute: 0),
+            KidItem(child: "Noor", title: "drawing class", weekday: weekday % 7 + 1, hour: 15, minute: 20, owner: .partner, endHour: 17, endMinute: 0, pickup: .me),
+            KidItem(child: "Sam", title: "gymnastics", weekday: (weekday + 3) % 7 + 1, hour: 12, minute: 0, owner: .me),
+        ]
+        store.holidays = [
+            Holiday(name: "Winter break", start: day(6), end: day(19), status: .booked, leadWeeks: 16),
+            Holiday(name: "Spring break", start: day(55), end: day(61), status: .open, leadWeeks: 8),
+        ]
+        return store
+    }
+
+    static var events: [CalEvent] {
+        [
+            CalEvent(id: "d1", title: "Birthday party", start: day(4, 12), end: day(4, 17), calendarID: "family"),
+            CalEvent(id: "d2", title: "Concert", start: day(6, 19), end: day(6, 23), calendarID: "family"),
+            CalEvent(id: "d3", title: "Client visit Berlin", start: day(10), end: day(13), isAllDay: true, calendarID: "work"),
+            CalEvent(id: "d4", title: "School show", start: day(11, 18), end: day(11, 20), calendarID: "family"),
+            CalEvent(id: "d6", title: "School photographer", start: day(8, 9), end: day(8, 10), calendarID: "family"),
+            CalEvent(id: "d5", title: "Conference Lisbon", start: day(37), end: day(40), isAllDay: true, calendarID: "work"),
+        ]
+    }
+}
