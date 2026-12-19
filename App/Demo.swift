@@ -36,6 +36,14 @@ enum Demo {
             CalEvent(id: "d4", title: "School show", start: day(11, 18), end: day(11, 20), calendarID: "family"),
             CalEvent(id: "d6", title: "School photographer", start: day(8, 9), end: day(8, 10), calendarID: "family"),
             CalEvent(id: "d5", title: "Conference Lisbon", start: day(37), end: day(40), isAllDay: true, calendarID: "work"),
-        ]
+        ] + busy.prefix(UserDefaults.standard.integer(forKey: "busy"))
+    }
+
+    /// `-busy 6` puts up to six more things on today, to see what happens when not everything fits.
+    private static var busy: [CalEvent] {
+        [("Birthday party at the neighbours", 12), ("Swimming", 9), ("Groceries", 10), ("Coffee with the grandparents", 15),
+         ("Dinner with friends", 19), ("Football on television", 21)].enumerated().map { k, it in
+            CalEvent(id: "busy\(k)", title: it.0, start: day(0, it.1), end: day(0, it.1 + 1), calendarID: "family")
+        }
     }
 }

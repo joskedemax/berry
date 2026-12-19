@@ -177,13 +177,6 @@ final class AppModel: ObservableObject {
 
     /// A ready-made message about a trip, including what it clashes with.
     func message(for trip: Trip) -> String {
-        let format = Date.FormatStyle().weekday(.wide).day().month(.wide)
-        var text = "Heads-up: I'm away for work (\(trip.title)) from \(trip.start.formatted(format)) to \(trip.end.addingTimeInterval(-1).formatted(format))."
-        let open = engine.conflicts(for: trip).filter { !$0.handled && $0.kind != .schoolHoliday }
-        if !open.isEmpty {
-            text += " It overlaps with:\n" + open.map { "- \($0.title) (\($0.date.formatted(format)))" }.joined(separator: "\n")
-            text += "\nI'll sort out cover. Anything I'm missing?"
-        }
-        return text
+        Reach.word(about: trip, clashes: engine.conflicts(for: trip), in: Outward.tongue)
     }
 }

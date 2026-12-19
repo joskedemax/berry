@@ -76,6 +76,82 @@ final class TouchTests: XCTestCase {
         shot("78-ends")
     }
 
+    /// A tap on a berry's words opens it: a trip to tell about can be written to your partner, something
+    /// to arrange can be asked of Claude, and done is there too. A tap on the berry itself is still done.
+    func testOpenBerry() throws {
+        start([])
+        // The first row of today's list: Tell Alex about Client visit Berlin.
+        at(200, 553).tap()
+        wait(1)
+        shot("50-tell")
+        XCTAssertTrue(app.buttons["Write to Alex"].exists, "a trip to tell about can be written")
+        XCTAssertFalse(app.buttons["Ask Claude"].exists, "there is nothing to work out about telling")
+        XCTAssertTrue(app.buttons["Done"].exists)
+        XCTAssertTrue(app.buttons["Not needed"].exists)
+        app.buttons["Back to the string"].firstMatch.tap()
+        wait(1)
+        XCTAssertFalse(app.buttons["Done"].exists, "back on the string")
+        // The second row: Plan Spring break. That one is for Claude.
+        at(200, 638).tap()
+        wait(1)
+        shot("51-plan")
+        XCTAssertTrue(app.buttons["Ask Claude"].exists, "something to plan can be asked")
+        XCTAssertFalse(app.buttons["Write to Alex"].exists)
+        // Done from here: back on the string, and the berry is a ring.
+        app.buttons["Done"].firstMatch.tap()
+        wait(2.6)
+        shot("52-done")
+        XCTAssertFalse(app.buttons["Ask Claude"].exists)
+        // A tap on a berry itself does not open it.
+        at(46, 553).tap()
+        wait(1)
+        shot("53-ball")
+        XCTAssertFalse(app.buttons["Back to the string"].exists)
+    }
+
+    /// One berry hangs low with its words under it. The words open it, the berry itself is done with a tap.
+    func testOpenLowBerry() throws {
+        start(["-stop", "2"])
+        // The berry hangs at 149, 632. Its words, A present for the party, stand under it.
+        at(230, 669).tap()
+        wait(1)
+        shot("54-low")
+        XCTAssertTrue(app.buttons["Ask Claude"].exists, "the words under a low berry open it")
+        app.buttons["Back to the string"].firstMatch.tap()
+        wait(1)
+        at(149, 632).tap()
+        wait(1.2)
+        shot("55-low-done")
+        XCTAssertFalse(app.buttons["Back to the string"].exists, "the berry itself is done with a tap, not opened")
+    }
+
+    /// A full day: what does not fit above the string is a word you can tap. It opens everything planned
+    /// as a list in place of the string, and a word on top takes you back.
+    func testFullDay() throws {
+        start(["-busy", "6"])
+        shot("65-full")
+        let more = app.buttons["And 5 more"].firstMatch
+        XCTAssertTrue(more.exists, "the rest of the day is a word you can tap")
+        XCTAssertFalse(app.staticTexts["Football on television"].exists)
+        more.tap()
+        wait(1)
+        shot("66-all")
+        XCTAssertTrue(app.staticTexts["Football on television"].exists, "the last thing of the day can be read")
+        XCTAssertTrue(app.staticTexts["Swimming"].exists)
+        app.buttons["Back to the string"].firstMatch.tap()
+        wait(1)
+        shot("67-back")
+        XCTAssertTrue(app.buttons["And 5 more"].firstMatch.exists)
+        // One of them opens, like before.
+        app.buttons["And 5 more"].firstMatch.tap()
+        wait(1)
+        // Sam's basketball stands fifth, at 632 down.
+        at(150, 632).tap()
+        wait(1.5)
+        shot("68-opened")
+        XCTAssertFalse(app.buttons["Back to the string"].exists, "a thing from the list opens in its own place")
+    }
+
     /// A quick tap on a berry brings the sky for a second: the berries and the sun must turn with it, or they are orange on orange.
     /// A picture is too slow for this, so film it:
     /// xcrun simctl io <device> recordVideo /tmp/radar-shots/tap.mov, then look at the frames.
@@ -133,8 +209,8 @@ final class TouchTests: XCTestCase {
     /// What is taken care of stays in sight: a ring where the berry hung, also after the sun was somewhere else.
     func testDoneStays() throws {
         start([])
-        // Today is a list. A tap on the first row and it is done.
-        at(150, 553).tap()
+        // Today is a list. A tap on the first berry and it is done.
+        at(46, 553).tap()
         wait(2.6)
         shot("70-done")
         // Away, four days on, and back to today.

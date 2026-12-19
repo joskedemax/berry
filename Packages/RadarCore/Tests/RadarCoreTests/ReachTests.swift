@@ -1,0 +1,96 @@
+import XCTest
+@testable import RadarCore
+
+final class ReachTests: XCTestCase {
+    var cal: Calendar = {
+        var c = Calendar(identifier: .gregorian)
+        c.timeZone = TimeZone(identifier: "Europe/Brussels")!
+        return c
+    }()
+
+    func date(_ y: Int, _ m: Int, _ d: Int, _ h: Int = 0) -> Date {
+        cal.date(from: DateComponents(year: y, month: m, day: d, hour: h))!
+    }
+
+    /// Tuesday 29 to Thursday 31 December 2026, all day.
+    var berlin: Trip { Trip(id: "a", title: "Client visit Berlin", start: date(2026, 12, 29), end: date(2027, 1, 1), isAllDay: true, told: false) }
+    var show: Conflict { Conflict(id: "s", kind: .familyEvent, title: "School show", date: date(2026, 12, 30, 18), handled: false) }
+    var basket: Conflict { Conflict(id: "b", kind: .kidDuty, title: "Sam: basketball", date: date(2026, 12, 29, 16), handled: false) }
+    var winter: Conflict { Conflict(id: "w", kind: .schoolHoliday, title: "During Kerstvakantie", date: date(2026, 12, 29), handled: false) }
+
+    func testATripIsToldInTheLanguageOfThePhone() {
+        XCTAssertEqual(Reach.Tongue.of(["en-BE", "nl-BE"]), .dutch)
+        XCTAssertEqual(Reach.Tongue.of(["en-GB", "fr-BE"]), .english)
+
+        XCTAssertEqual(Reach.word(about: berlin, clashes: [], in: .english, calendar: cal),
+                       "I'm away for Client visit Berlin, Tuesday 29 December to Thursday 31 December. Does that work for you?")
+        XCTAssertEqual(Reach.word(about: berlin, clashes: [], in: .dutch, calendar: cal),
+                       "Ik ben weg voor Client visit Berlin, van dinsdag 29 december tot en met donderdag 31 december. Past dat voor jou?")
+
+        // One clash is a sentence, more are a list. A holiday is named, and what is sorted is left out.
+        XCTAssertEqual(Reach.word(about: berlin, clashes: [show, winter], in: .dutch, calendar: cal),
+                       "Ik ben weg voor Client visit Berlin, van dinsdag 29 december tot en met donderdag 31 december. Dat is tijdens Kerstvakantie."
+                       + " Dat valt samen met School show op woensdag 30 december. Kan jij dat opvangen, of zoeken we iets anders?")
+        var sorted = show
+        sorted.handled = true
+        XCTAssertEqual(Reach.word(about: berlin, clashes: [basket, show, sorted], in: .english, calendar: cal),
+                       "I'm away for Client visit Berlin, Tuesday 29 December to Thursday 31 December. It clashes with:\n"
+                       + "- Sam, basketball (Tuesday 29 December)\n- School show (Wednesday 30 December)\nCan you take those, or shall we find something else?")
+
+        // One day away is one day.
+        let day = Trip(id: "d", title: "Fair", start: date(2027, 1, 12), end: date(2027, 1, 13), isAllDay: true, told: false)
+        XCTAssertEqual(Reach.word(about: day, clashes: [], in: .english, calendar: cal), "I'm away for Fair, on Tuesday 12 January. Does that work for you?")
+    }
+
+    func testOneClashAsksOneThing() {
+        XCTAssertEqual(Reach.word(about: basket, during: berlin, in: .dutch, calendar: cal),
+                       "Ik ben weg op dinsdag 29 december (Client visit Berlin). Kan jij Sam, basketball dan doen, of vragen we iemand?")
+        XCTAssertEqual(Reach.word(about: show, during: berlin, in: .english, calendar: cal),
+                       "School show on Wednesday 30 December is while I'm away (Client visit Berlin). Are you fine going without me, or shall we move it?")
+        XCTAssertEqual(Reach.word(about: winter, during: berlin, in: .english, calendar: cal),
+                       "I'm away during Kerstvakantie (Client visit Berlin, Tuesday 29 December to Thursday 31 December). Shall we look at how to cover those days?")
+    }
+
+    func testTheQuestionForClaudeStandsOnItsOwn() {
+        let matter = Reach.Matter(what: "A present for Lars", about: "Lars 40, in 6 days", kind: "present", today: date(2026, 12, 19, 9),
+                                  partner: "Alex", kids: ["Sam", "Noor"], planned: ["Today: Swimming, 9:00"],
+                                  open: (1...14).map { "Thing \($0) (soon)" })
+        let text = Reach.question(matter, calendar: cal)
+        XCTAssertTrue(text.contains("The thing: A present for Lars (Lars 40, in 6 days)."))
+        XCTAssertTrue(text.contains("What I want: Help me pick a present."))
+        XCTAssertTrue(text.contains("Today is Saturday, 19 December 2026. My partner is Alex. Our kids are Sam and Noor."))
+        XCTAssertTrue(text.contains("Planned in the days ahead:\n- Today: Swimming, 9:00"))
+        // A long list is cut, and says so.
+        XCTAssertTrue(text.contains("- Thing 12 (soon)\n- and 2 more"))
+        XCTAssertFalse(text.contains("Thing 13"))
+        // A kind no rule knows still asks for something.
+        let other = Reach.question(Reach.Matter(what: "Call the plumber", about: "tomorrow", kind: "model", today: date(2026, 12, 19)), calendar: cal)
+        XCTAssertTrue(other.contains("What I want: Help me get this done"))
+        XCTAssertFalse(other.contains("Planned in the days ahead"))
+        XCTAssertFalse(other.contains("My partner"))
+    }
+
+    func testTheLinksCarryTheWordsWhole() throws {
+        let words = "Kan jij dat opvangen? 50% & meer\n- Sam, basketball #1"
+        let claude = try XCTUnwrap(Reach.claude(words))
+        XCTAssertTrue(claude.absoluteString.hasPrefix("https://claude.ai/new?q=Kan%20jij%20dat%20opvangen%3F%2050%25%20%26%20meer%0A-%20Sam%2C%20basketball%20%231"))
+        XCTAssertEqual(URLComponents(url: claude, resolvingAgainstBaseURL: false)?.queryItems?.first?.value, words)
+
+        // A number is written many ways; WhatsApp wants digits with the country in front.
+        XCTAssertEqual(Reach.number("+32 470 12 34 56"), "32470123456")
+        XCTAssertEqual(Reach.number("0032 (0)470/12.34.56".replacingOccurrences(of: "(0)", with: "")), "32470123456")
+        XCTAssertEqual(Reach.number("0470 12 34 56"), "32470123456")
+        XCTAssertEqual(Reach.number("0612345678", home: "31"), "31612345678")
+        XCTAssertEqual(Reach.number("Alex"), "")
+        XCTAssertEqual(Reach.number("123"), "")
+
+        XCTAssertEqual(Reach.whatsapp("Past dat?", to: "+32 470 12 34 56")?.absoluteString, "https://wa.me/32470123456?text=Past%20dat%3F")
+        // Without a number WhatsApp asks which chat.
+        XCTAssertEqual(Reach.whatsapp("Past dat?")?.absoluteString, "https://wa.me/?text=Past%20dat%3F")
+    }
+
+    func testAnOlderSaveHasNoNumber() throws {
+        let old = #"{"settings":{"partnerName":"Alex"},"kidItems":[],"holidays":[],"tripStates":{}}"#
+        XCTAssertEqual(try JSONDecoder().decode(Store.self, from: Data(old.utf8)).settings.partnerPhone, "")
+    }
+}

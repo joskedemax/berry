@@ -15,6 +15,17 @@ It covers three things:
   raises it when planning should start and keeps it there until it is booked or
   you decide to stay home.
 
+Every little thing that still needs arranging hangs as a berry on the day to do
+it. A tap on the ball says it is done. A tap on its words opens it:
+
+- **Ask Claude** opens the Claude app with a question about that one thing,
+  written and ready. You send it yourself.
+- **Write to your partner** opens WhatsApp with a draft about a trip or a clash.
+  You send it yourself. Berry cannot read WhatsApp.
+- **Done** and **Not needed** settle it.
+
+On a full day the string shows what fits, and one word opens the rest as a list.
+
 ## Build it
 
 The app is called Berry on the phone. The project and its targets keep
@@ -56,7 +67,8 @@ ones, and the rules read event titles in Dutch and English.
 
 ## First use
 
-1. **Settings**: tick your work calendars and your family calendars.
+1. **Settings**: tick your work calendars and your family calendars. Give your
+   partner's name, and their WhatsApp number if a draft should open in their chat.
 2. **Kids**: add the weekly fixtures and set who does each one.
 3. **Holidays**: add the school holidays for the coming year. Long all-day events
    from the family calendar are offered as suggestions.
@@ -75,7 +87,9 @@ ones, and the rules read event titles in Dutch and English.
 Run the logic tests with `swift test` inside `Packages/RadarCore`.
 
 Reminders and the widget are refreshed whenever the app is opened or the
-calendar changes while it is open. Everything stays on the phone.
+calendar changes while it is open. Everything stays on the phone, except what
+you send yourself: a question to Claude or a draft in WhatsApp leaves only when
+you tap it and then send it there.
 
 ## License
 

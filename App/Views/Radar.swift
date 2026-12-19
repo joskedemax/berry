@@ -224,6 +224,8 @@ final class RadarSim: ObservableObject {
         var n = 0, of = 1, off = 0.0, x = 0.0, y = 0.0, show = 0.0, order = 0
         /// In a list: from where to where its row runs, in the picture.
         var row: (top: Double, bottom: Double)?
+        /// Hanging low: where its words stand, in the picture.
+        var text: CGRect?
         var listed = false
         var fly: (x: Double, y: Double, vx: Double, vy: Double)?
         var g: (far: Double, dx: Double, dy: Double, rx: Double, ry: Double, vx: Double)?
@@ -253,6 +255,10 @@ final class RadarSim: ObservableObject {
     private(set) var cords: [Cord] = []
     private(set) var counts = [7, 4, 5]
     var act: (Berry, _ done: Bool, _ skip: Bool) -> Void = { _, _, _ in }
+    /// A tap on a berry's words opens it: what you can do with it, more than done.
+    var opens: (Berry) -> Void = { _ in }
+    /// The finger came down on the words of a berry, not on the berry.
+    private(set) var reading = false
 
     let pos = Spring(300, 26), dip = Spring(260, 9), hum = Spring(1500, 9), zoom = Spring(120, 20), spin = Spring(110, 9)
     /// How far the list under the sun is moved up, and how far it can go.
@@ -414,21 +420,25 @@ final class RadarSim: ObservableObject {
         pulled = nil
         held = nil
         rolling = nil
+        reading = false
         if listed(k, now, gutter) {
-            // In the list a tap on a row is for its berry. Up and down moves the list.
+            // In the list a tap on a berry is for that berry, a tap on its words opens it. Up and down moves the list.
             guard p.y > MID + 52 else { held = (p.x, p.y, pos.target, false, false); return }
             if let cord = hanging(k, now).first(where: { $0.row.map { p.y >= $0.top && p.y < $0.bottom } ?? false }) {
                 pulled = cord
                 cord.g = (0, 0, 0, 0, 0, 0)
+                reading = cord.open && abs(p.x - cord.x) > 24
             } else {
                 rolling = (roll.target, 0, 0, CACurrentMediaTime())
             }
             return
         }
-        let here = slots(k, now, gutter).filter { abs(p.x - $0.x) <= 52 && abs(p.y - $0.y) <= 44 }
-        if let cord = here.min(by: { abs(p.x - $0.x) < abs(p.x - $1.x) }) {
+        func words(_ cord: Cord) -> Bool { cord.text.map { $0.insetBy(dx: -10, dy: -8).contains(p) && p.y > cord.y + 20 } ?? false }
+        let here = slots(k, now, gutter).filter { (abs(p.x - $0.x) <= 52 && abs(p.y - $0.y) <= 44) || words($0) }
+        if let cord = here.first(where: words) ?? here.min(by: { abs(p.x - $0.x) < abs(p.x - $1.x) }) {
             pulled = cord
             cord.g = (0, 0, 0, 0, 0, 0)
+            reading = cord.open && words(cord)
         } else {
             held = (p.x, p.y, pos.target, p.y > MID + reach + 22, false)
         }
@@ -486,6 +496,8 @@ final class RadarSim: ObservableObject {
                 toss(cord, (g.rx < 0 ? -1 : 1) * josClamp(abs(g.vx), 420, 1100))
                 return true
             }
+            // A tap on the words opens the berry. It stays as it is.
+            if g.far < 5, reading, cord.open { opens(cord.berry); return false }
             if g.far < 5, cord.row == nil { cord.down.v += 260; cord.side.v -= 60 }
             // A berry that hangs low is done with a pull or a tap. In the list only a tap counts.
             if g.far < 5 || (g.far > 18 && cord.row == nil) { toggle(cord); return true }
@@ -548,6 +560,14 @@ struct RadarPlace: View {
     @EnvironmentObject private var sky: Sky
     @Environment(\.accessibilityReduceMotion) private var still
     @StateObject private var sim = RadarSim()
+    /// Everything planned on the day is opened, as a list in place of the string.
+    @State private var open = false
+    /// The berry that is opened, in place of the string: what you can do with it.
+    @State private var taken: String?
+    /// Claude was opened with the question of this berry.
+    @State private var asked: String?
+    /// Words that go out by the share sheet, when WhatsApp is not there.
+    @State private var sharing: String?
 
     var body: some View {
         GeometryReader { geo in
@@ -569,29 +589,48 @@ struct RadarPlace: View {
                 }
                 .padding(.leading, gutter)
                 .padding(.top, short ? Jos.s3 : Jos.s4)
-                // The string and what hangs on it always get their room. What is planned stands right under
-                // the day and gives way on a short screen: fewer things, the rest as a number.
-                let most = high <= 712 ? 3 : 4
-                ViewThatFits(in: .vertical) {
-                    planned(stop, high, late, most)
-                    planned(stop, high, late, min(most, 3))
-                    planned(stop, high, late, 2)
-                    planned(stop, high, late, 1)
-                    planned(stop, high, late, 0)
+                if let berry = stop.berries.first(where: { $0.id == taken && !$0.isDone }) {
+                    // One berry, opened, in place of the string.
+                    opened(berry, all, high, late, wide)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.leading, gutter).padding(.trailing, clear)
+                        .padding(.bottom, insets.bottom)
+                        .transition(.opacity)
+                } else if open {
+                    // Everything planned on this day, in place of the string.
+                    everything(stop, high, late, wide)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                        .padding(.leading, gutter).padding(.trailing, clear)
+                        .padding(.bottom, insets.bottom)
+                        .transition(.opacity)
+                } else {
+                    // The string and what hangs on it always get their room. What is planned stands right under
+                    // the day and gives way on a short screen: fewer things, the rest as a number you can open.
+                    // On a wide screen they stand next to each other first.
+                    let most = high <= 712 ? 3 : 4
+                    ViewThatFits(in: .vertical) {
+                        planned(stop, high, late, most, wide)
+                        planned(stop, high, late, min(most, 3), wide)
+                        planned(stop, high, late, 2, wide)
+                        planned(stop, high, late, 1, wide)
+                        planned(stop, high, late, 0, wide)
+                    }
+                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+                    .id("planned \(h)-\(sim.at)")
+                    .transition(.asymmetric(insertion: .offset(x: 24).combined(with: .opacity), removal: .opacity))
+                    .padding(.leading, gutter).padding(.trailing, clear)
+                    .padding(.bottom, Jos.s2)
+                    // A long list may run on under the bar at the bottom, as far as the glass goes.
+                    line(all, josClamp((high - insets.top - insets.bottom) * (wide && short ? 0.6 : 0.54), 300, 440) + insets.bottom, gutter, insets.bottom)
                 }
-                .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                .id("planned \(h)-\(sim.at)")
-                .transition(.asymmetric(insertion: .offset(x: 24).combined(with: .opacity), removal: .opacity))
-                .padding(.leading, gutter).padding(.trailing, clear)
-                .padding(.bottom, Jos.s2)
-                // A long list may run on under the bar at the bottom, as far as the glass goes.
-                line(all, josClamp((high - insets.top - insets.bottom) * (wide && short ? 0.6 : 0.54), 300, 440) + insets.bottom, gutter, insets.bottom)
             }
             .animation(still ? nil : .interpolatingSpring(stiffness: 120, damping: 14), value: "\(h)-\(sim.at)")
             .padding(.top, insets.top)
         }
         // The sky follows the sun: orange today, deep red months away.
         .onChange(of: [sim.h, sim.at]) {
+            open = false
+            taken = nil
             guard sky.on else { return }
             sky.touch(hue)
             if !sim.busy { sky.rest(1.1) }
@@ -600,6 +639,20 @@ struct RadarPlace: View {
             sim.act = { berry, done, skip in act(berry, done, skip) }
             let far = UserDefaults.standard.integer(forKey: "far"), on = UserDefaults.standard.integer(forKey: "stop")
             if far > 0 || on > 0 { sim.go(min(far, 2), on) }
+            // `-all YES` starts with everything planned opened, for a picture.
+            if UserDefaults.standard.bool(forKey: "all") { DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { open = true } }
+            sim.opens = { berry in withAnimation(still ? nil : .easeOut(duration: 0.25)) { taken = berry.id } }
+            // `-take 2` starts with the second berry under the sun opened, for a picture.
+            let take = UserDefaults.standard.integer(forKey: "take")
+            if take > 0 {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) {
+                    let hanging = sim.hanging(sim.k, sim.now).filter(\.open)
+                    if hanging.count >= take { taken = hanging[take - 1].berry.id }
+                }
+            }
+        }
+        .sheet(isPresented: Binding(get: { sharing != nil }, set: { if !$0 { sharing = nil } })) {
+            ShareSheet(text: sharing ?? "").presentationDetents([.medium, .large])
         }
     }
 
@@ -622,38 +675,156 @@ struct RadarPlace: View {
     }
 
     /// Up here only what is planned. What still needs you says its own name, on the string.
-    @ViewBuilder private func planned(_ stop: RadarStop, _ high: Double, _ late: Bool, _ room: Int) -> some View {
-        let things = stop.planned, shown = things.count > room ? max(0, room - 1) : things.count
+    @ViewBuilder private func planned(_ stop: RadarStop, _ high: Double, _ late: Bool, _ room: Int, _ wide: Bool) -> some View {
+        // On a wide screen two next to each other, each as high as the room allows. Three would be too
+        // narrow for a name like "Birthday party at the neighbours" to stay on one line.
+        let things = stop.planned, rows = max(1, room)
+        let across = wide && room > 0 ? min(2, max(1, (things.count + rows - 1) / rows)) : 1
+        let fit = room * across, shown = things.count > fit ? max(0, fit - 1) : things.count
         let size: Double = high <= 712 ? 24 : things.count > 2 || high <= 760 ? 28 : 44
         if things.isEmpty && stop.berries.isEmpty {
             Text("Nothing planned").font(Jos.font(size)).tracking(-0.035 * size).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
                 .padding(.top, high <= 712 ? Jos.s1 : Jos.s3)
         } else if !things.isEmpty {
-            VStack(alignment: .leading, spacing: high <= 712 ? Jos.s2 : high <= 760 || things.count > 2 ? Jos.s3 : Jos.s4) {
-                ForEach(things.prefix(shown)) { thing in
-                    Button {
-                        guard let opens = thing.opens else { return }
-                        sky.touch(hue)
-                        sky.rest()
-                        nav.open(opens)
-                    } label: {
-                        VStack(alignment: .leading, spacing: Jos.s1) {
-                            Text(thing.what).font(Jos.font(size)).tracking(-0.035 * size).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
-                                .lineLimit(1).minimumScaleFactor(0.7)
-                            Text.fact(thing.about).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
+            HStack(alignment: .top, spacing: Jos.s5) {
+                ForEach(0..<across, id: \.self) { k in
+                    VStack(alignment: .leading, spacing: high <= 712 ? Jos.s2 : high <= 760 || things.count > 2 ? Jos.s3 : Jos.s4) {
+                        ForEach(Array(things.prefix(shown).dropFirst(k * rows).prefix(rows))) { entry($0, size, late) }
+                        if k == across - 1, things.count > shown {
+                            let more = things.count - shown
+                            word(shown > 0 ? "And \(more) more" : more == 1 ? "1 thing planned" : "\(more) things planned", late) { open = true }
                         }
                     }
-                    .buttonStyle(.plain)
-                    .allowsHitTesting(thing.opens != nil)
-                }
-                if things.count > shown {
-                    let more = things.count - shown
-                    Text.fact(shown > 0 ? "And \(more) more" : more == 1 ? "1 thing planned" : "\(more) things planned")
-                        .foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
+                    .frame(maxWidth: across > 1 ? .infinity : nil, alignment: .leading)
                 }
             }
             .padding(.top, high <= 712 ? Jos.s1 : Jos.s3)
         }
+    }
+
+    /// One planned thing: what it is and when. What can be opened opens with a tap.
+    private func entry(_ thing: RadarThing, _ size: Double, _ late: Bool) -> some View {
+        Button {
+            guard let opens = thing.opens else { return }
+            sky.touch(hue)
+            sky.rest()
+            nav.open(opens)
+        } label: {
+            VStack(alignment: .leading, spacing: Jos.s1) {
+                Text(thing.what).font(Jos.font(size)).tracking(-0.035 * size).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
+                    // A long name takes a second line and keeps its size, so one column reads like the next.
+                    .lineLimit(2).minimumScaleFactor(0.8).multilineTextAlignment(.leading)
+                    .fixedSize(horizontal: false, vertical: true)
+                Text.fact(thing.about).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
+            }
+        }
+        .buttonStyle(.plain)
+        .allowsHitTesting(thing.opens != nil)
+    }
+
+    /// A word you can tap, with a bead before it like the ones on the string: there is more here.
+    private func word(_ text: String, _ late: Bool, _ act: @escaping () -> Void) -> some View {
+        Button {
+            withAnimation(still ? nil : .easeOut(duration: 0.25)) { act() }
+        } label: {
+            HStack(spacing: Jos.s2) {
+                Circle().fill(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.ink).frame(width: 9, height: 9)
+                Text.fact(text).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.ink)
+            }
+            .padding(.vertical, Jos.s3).padding(.trailing, Jos.s4)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -Jos.s3)
+        .accessibilityLabel(text)
+    }
+
+    /// Everything planned on this day, when it does not fit above the string: a list you can read to the end.
+    private func everything(_ stop: RadarStop, _ high: Double, _ late: Bool, _ wide: Bool) -> some View {
+        let size: Double = high <= 712 ? 24 : 28
+        let one = GridItem(.flexible(), spacing: Jos.s5, alignment: .topLeading)
+        return VStack(alignment: .leading, spacing: Jos.s4) {
+            word("Back to the string", late) { open = false }
+            ScrollView {
+                LazyVGrid(columns: wide ? [one, one] : [one], alignment: .leading, spacing: high <= 712 ? Jos.s3 : Jos.s4) {
+                    ForEach(stop.planned) { entry($0, size, late).frame(maxWidth: .infinity, alignment: .leading) }
+                }
+                .padding(.bottom, Jos.s5)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.top, high <= 712 ? Jos.s3 : Jos.s4)
+    }
+
+    /// One berry, opened: more to do with it than done. Claude gets a question with what Berry knows,
+    /// your partner a few words in WhatsApp. Both open with the words ready; you send them yourself.
+    private func opened(_ berry: Berry, _ all: [Horizon], _ high: Double, _ late: Bool, _ wide: Bool) -> some View {
+        let size: Double = high <= 712 ? 24 : 28, ink = sky.lit ? Jos.nightInk : Jos.ink
+        let question = Outward.question(berry, model, all), draft = Outward.draft(berry, model)
+        let partner = model.store.settings.partnerName.trimmingCharacters(in: .whitespaces)
+        let one = GridItem(.flexible(), spacing: Jos.s5, alignment: .topLeading)
+        func settle(_ skip: Bool) {
+            guard let cord = sim.cords.first(where: { $0.berry.id == berry.id }) else { return }
+            sky.touch(hue)
+            sky.rest()
+            withAnimation(still ? nil : .easeOut(duration: 0.25)) { taken = nil }
+            sim.toggle(cord, gone: skip)
+        }
+        return VStack(alignment: .leading, spacing: Jos.s4) {
+            word("Back to the string", late) { taken = nil }
+            ScrollView {
+                VStack(alignment: .leading, spacing: high <= 712 ? Jos.s4 : Jos.s5) {
+                    VStack(alignment: .leading, spacing: Jos.s1) {
+                        Text(berry.what).font(Jos.font(size)).tracking(-0.035 * size).foregroundStyle(ink)
+                            .lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                        Text.fact(berry.about).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
+                    }
+                    LazyVGrid(columns: wide ? [one, one] : [one], alignment: .leading, spacing: Jos.s4) {
+                        if let question {
+                            choice("Ask Claude", asked == berry.id ? "Copied too, to paste if the box is empty" : "The question is ready, you send it", late) {
+                                asked = berry.id
+                                Outward.ask(question)
+                            }
+                        }
+                        if let draft {
+                            choice("Write to \(partner.isEmpty ? "your partner" : partner)", "A draft in WhatsApp, you send it", late) {
+                                Outward.write(draft, model) { sharing = draft }
+                            }
+                        }
+                        choice("Done", berry.done, late, ring: true) { settle(false) }
+                        choice("Not needed", berry.skip, late, ring: true) { settle(true) }
+                    }
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, Jos.s5)
+            }
+            .scrollIndicators(.hidden)
+        }
+        .padding(.top, high <= 712 ? Jos.s3 : Jos.s4)
+    }
+
+    /// Something to do with the opened berry: a ball like the ones in the list, a ring for what makes it one.
+    private func choice(_ what: String, _ note: String, _ late: Bool, ring: Bool = false, _ act: @escaping () -> Void) -> some View {
+        Button(action: act) {
+            HStack(alignment: .top, spacing: Jos.s3 + 3) {
+                Group {
+                    if ring { Circle().strokeBorder(sky.lit ? Jos.nightInk : Jos.ink, lineWidth: 1.25) } else { Circle().fill(sky.lit ? Jos.nightInk : Jos.dot) }
+                }
+                .frame(width: 22, height: 22).padding(.top, 3)
+                VStack(alignment: .leading, spacing: Jos.s1) {
+                    Text(what).font(Jos.font(22)).tracking(-0.66).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                    Text.fact(note).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
+                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+            .padding(.vertical, Jos.s2)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .padding(.vertical, -Jos.s2)
+        .accessibilityLabel(what)
     }
 
     private func act(_ berry: Berry, _ done: Bool, _ skip: Bool) {
@@ -719,7 +890,7 @@ struct RadarPlace: View {
             // name beside it: a list. Longer than the room, it moves up and down under a finger.
             let rows = sim.listed(k, at, gutter) ? sim.hanging(k, at) : []
             func faded(_ y: Double) -> Double { josClamp((y - MID - 52) / 20, 0, 1) * josClamp((size.height + 10 - y) / 24, 0, 1) }
-            for c in sim.cords { c.row = nil }
+            for c in sim.cords { c.row = nil; c.text = nil }
             sim.over = 0
             if !rows.isEmpty {
                 let ax = X(k, at), ay = f(ax), want = min(260, W - 2 * gutter - 37), right = ax > W * 0.5 || UserDefaults.standard.bool(forKey: "names-left")
@@ -812,6 +983,7 @@ struct RadarPlace: View {
                     let bigSize = big.measure(in: CGSize(width: wide, height: 120)), smallSize = small.measure(in: CGSize(width: wide, height: 60))
                     let w = max(bigSize.width, smallSize.width) + 1
                     let left = josClamp(x - josMix(R, w - R, lean), gutter, max(gutter, W - gutter - w))
+                    if here { c.text = CGRect(x: left, y: y + 23, width: w, height: bigSize.height + Jos.s1 + smallSize.height) }
                     var words = g
                     words.opacity = c.show * seen[c.berry.h]
                     words.draw(big, in: CGRect(x: left + (w - bigSize.width) * lean, y: y + 23, width: bigSize.width + 1, height: bigSize.height + 1))
@@ -826,7 +998,7 @@ struct RadarPlace: View {
                 // in your hand, and in the list for the one you tap or throw aside.
                 let fresh = !sim.busy
                 sim.down(value.startLocation, gutter)
-                if fresh, sim.pulling, !sim.listed(sim.k, sim.now, gutter) { sky.touch(hue) }
+                if fresh, sim.pulling, !sim.reading, !sim.listed(sim.k, sim.now, gutter) { sky.touch(hue) }
                 sim.move(value.location, value.translation)
             }
             .onEnded { value in
@@ -841,6 +1013,7 @@ struct RadarPlace: View {
                     Button(berry.isDone ? "\(berry.isSkipped ? berry.skip : berry.done). Undo" : "\(berry.what), \(berry.about). Done: \(berry.done)") {
                         if let cord = sim.cords.first(where: { $0.berry.id == berry.id }) { sim.toggle(cord) }
                     }
+                    if !berry.isDone { Button("Open \(berry.what)") { sim.opens(berry) } }
                 }
                 Button("Next thing") { sim.next() }
             }

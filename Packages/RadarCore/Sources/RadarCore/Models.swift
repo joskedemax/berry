@@ -175,6 +175,8 @@ public struct Settled: Codable, Hashable, Sendable {
 
 public struct Settings: Codable, Hashable, Sendable {
     public var partnerName: String = "Alex"
+    /// Their WhatsApp number, so a draft opens in the chat with them. Empty: WhatsApp asks which chat.
+    public var partnerPhone: String = ""
     public var workCalendarIDs: Set<String> = []
     public var familyCalendarIDs: Set<String> = []
     public var tripKeywords: [String] = ["trip", "travel", "flight", "hotel", "offsite", "conference", "reis", "vlucht", "beurs"]
@@ -190,6 +192,7 @@ public struct Settings: Codable, Hashable, Sendable {
     public init(from decoder: Decoder) throws {
         let c = try decoder.container(keyedBy: CodingKeys.self), usual = Settings()
         partnerName = try c.decodeIfPresent(String.self, forKey: .partnerName) ?? usual.partnerName
+        partnerPhone = try c.decodeIfPresent(String.self, forKey: .partnerPhone) ?? ""
         workCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .workCalendarIDs) ?? []
         familyCalendarIDs = try c.decodeIfPresent(Set<String>.self, forKey: .familyCalendarIDs) ?? []
         tripKeywords = try c.decodeIfPresent([String].self, forKey: .tripKeywords) ?? usual.tripKeywords

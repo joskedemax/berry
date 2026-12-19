@@ -322,16 +322,6 @@ struct TripOpen: View {
     }
 }
 
-private struct ShareSheet: UIViewControllerRepresentable {
-    let text: String
-
-    func makeUIViewController(context: Context) -> UIActivityViewController {
-        UIActivityViewController(activityItems: [text], applicationActivities: nil)
-    }
-
-    func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
 // MARK: One weekly thing of the kids
 
 struct KidOpen: View {
@@ -531,6 +521,8 @@ struct SetupPlace: View {
                 JosAmount(name: "Days before a trip is urgent to share", min: 3, max: 90,
                           value: Binding(get: { Double(settings.tellLeadDays) }, set: { model.store.settings.tellLeadDays = Int($0) }), unit: "days")
             },
+            // With a number a draft opens in the chat with them; without one WhatsApp asks which chat.
+            JosField("phone", write: $model.store.settings.partnerPhone, "WhatsApp number"),
         ])
     }
 
