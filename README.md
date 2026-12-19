@@ -76,3 +76,9 @@ Run the logic tests with `swift test` inside `Packages/RadarCore`.
 
 Reminders and the widget are refreshed whenever the app is opened or the
 calendar changes while it is open. Everything stays on the phone.
+
+## License
+
+MIT, see [LICENSE](LICENSE). The two fonts in `App/Fonts`, Bricolage Grotesque
+and DM Mono, come under the SIL Open Font License; their license texts are in
+the same folder.
