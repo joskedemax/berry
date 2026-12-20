@@ -20,10 +20,12 @@ enum Outward {
         }
         let planned = (all.first?.stops ?? []).flatMap { stop in stop.planned.map { "\(stop.loud): \($0.what), \($0.about)" } }
         let open = all.flatMap { $0.stops.flatMap(\.berries) }.filter { !$0.isDone && $0.id != berry.id }.map { "\($0.what) (\($0.about))" }
-        var kids: [String] = []
-        for child in model.store.kidItems.map(\.child) where !child.isEmpty && !kids.contains(child) { kids.append(child) }
+        let kids = model.store.kids
+        let settings = model.store.settings
         return Reach.question(Reach.Matter(what: berry.what, about: berry.about, kind: kind, today: Date(),
-                                           partner: model.store.settings.partnerName.trimmingCharacters(in: .whitespaces), kids: kids, planned: planned, open: open))
+                                           partner: settings.partnerName.trimmingCharacters(in: .whitespaces),
+                                           country: Locale(identifier: "en_GB").localizedString(forRegionCode: settings.country) ?? "",
+                                           kids: kids, planned: planned, open: open))
     }
 
     /// A few words for your partner about a berry: a trip to tell about, or something it runs into.
@@ -41,35 +43,45 @@ enum Outward {
         }
     }
 
-    /// Opens Claude with the question in the box. The question is on the clipboard too, for when the box stays empty.
-    static func ask(_ question: String) {
+    /// `-dry YES`: nothing is opened and nothing is copied, for a look at the way out without leaving.
+    private static var dry: Bool { UserDefaults.standard.bool(forKey: "dry") }
+
+    /// Opens the assistant you picked. The question is on the clipboard: Claude has it in the box as well,
+    /// the others get it when you paste. With no app to open, `other` gets it.
+    static func ask(_ question: String, _ model: AppModel, other: @escaping () -> Void) {
+        guard !dry else { return }
         UIPasteboard.general.string = question
-        guard let url = Reach.claude(question) else { return }
-        // The Claude app when it takes the link, the browser when it does not.
+        guard let url = Reach.assistant(model.store.settings.assistant).link(question) else { return other() }
+        // Its app when that takes the link, the browser when it does not.
         UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { taken in
             if !taken { UIApplication.shared.open(url) }
         }
     }
 
-    /// Opens WhatsApp with the words ready. Without WhatsApp, `other` gets them.
+    /// Opens the messaging app you picked with the words ready. Without that app, `other` gets them.
     static func write(_ words: String, _ model: AppModel, other: @escaping () -> Void) {
-        guard let url = Reach.whatsapp(words, to: model.store.settings.partnerPhone) else { return other() }
-        UIApplication.shared.open(url, options: [.universalLinksOnly: true]) { taken in
+        guard !dry else { return }
+        let settings = model.store.settings
+        guard let url = Reach.messenger(settings.messenger).link(words, to: settings.partnerPhone, home: Reach.home(settings.country)) else { return other() }
+        // A web link must land in its app, not in the browser. A link of the app's own either opens it or does nothing.
+        UIApplication.shared.open(url, options: url.scheme == "https" ? [.universalLinksOnly: true] : [:]) { taken in
             if !taken { other() }
         }
     }
 
     /// What would go out for every berry that hangs now. For a look without leaving the app: `-reach /tmp/reach.txt`.
     static func report(_ model: AppModel) -> String {
-        let all = RadarBook(model).horizons
-        var lines = ["language: \(tongue.rawValue)", "number: \(Reach.number(model.store.settings.partnerPhone).isEmpty ? "none" : "set")", ""]
+        let all = RadarBook(model).horizons, settings = model.store.settings, home = Reach.home(settings.country)
+        let assistant = Reach.assistant(settings.assistant), messenger = Reach.messenger(settings.messenger)
+        var lines = ["language: \(tongue.rawValue)", "number: \(Reach.number(settings.partnerPhone, home: home).isEmpty ? "none" : "set")", ""]
         for berry in all.flatMap({ $0.stops.flatMap(\.berries) }) where !berry.isDone {
             lines.append("== \(berry.what) (\(berry.about))")
             if let draft = draft(berry, model) {
-                lines += ["-- for your partner:", draft, Reach.whatsapp(draft, to: model.store.settings.partnerPhone)?.absoluteString ?? "no link"]
+                lines += ["-- for your partner, by \(messenger.name):", draft, messenger.link(draft, to: settings.partnerPhone, home: home)?.absoluteString ?? "no link"]
             }
             if let question = question(berry, model, all) {
-                lines += ["-- for Claude:", question, "link: \(Reach.claude(question)?.absoluteString.count ?? 0) characters"]
+                let link = assistant.link(question)?.absoluteString ?? ""
+                lines += ["-- for \(assistant.name):", question, assistant.carries ? "link: \(link.count) characters" : "link: \(link.isEmpty ? "none" : link)"]
             }
             lines.append("")
         }

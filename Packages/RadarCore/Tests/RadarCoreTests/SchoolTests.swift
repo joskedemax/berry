@@ -67,6 +67,76 @@ final class SchoolTests: XCTestCase {
         XCTAssertNil(SchoolYear.found(in: Data("[]".utf8), calendar: cal))
     }
 
+    func testAnywhereElseIsPickedByRegionOrKindOfSchool() throws {
+        // Cut from what OpenHolidays answered for Switzerland on 20 December 2026.
+        let holidays = Data(#"""
+        [{"startDate":"2026-12-19","endDate":"2027-01-03","name":[{"language":"DE","text":"Weihnachtsferien"},{"language":"EN","text":"Christmas"}],"nationwide":false,"subdivisions":[{"code":"CH-AI"}]},
+         {"startDate":"2027-01-30","endDate":"2027-02-07","name":[{"language":"EN","text":"Sports holidays"}],"nationwide":false,"subdivisions":[{"code":"CH-AI-OB"}]},
+         {"startDate":"2027-02-05","endDate":"2027-02-14","name":[{"language":"EN","text":"Sports holidays"}],"nationwide":false,"subdivisions":[{"code":"CH-AI-AP"}]},
+         {"startDate":"2027-04-10","endDate":"2027-04-25","name":[{"language":"EN","text":"Spring holidays"}],"nationwide":false,"subdivisions":[{"code":"CH-BE"}],"groups":[{"code":"CH-BE-VS"}]},
+         {"startDate":"2027-03-26","endDate":"2027-04-09","name":[{"language":"EN","text":"Spring holidays"}],"nationwide":false,"subdivisions":[{"code":"CH-BE"}],"groups":[{"code":"CH-BE-EO"}]},
+         {"startDate":"2027-07-19","endDate":"2027-08-21","name":[{"language":"EN","text":"Summer holidays"}],"nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+         {"startDate":"2027-07-19","endDate":"2027-08-21","name":[{"language":"EN","text":"Summer holidays"}],"nationwide":false,"subdivisions":[{"code":"CH-ZH"}]},
+         {"startDate":"2027-08-01","endDate":"2027-08-01","name":[{"language":"EN","text":"National day"}],"nationwide":true}]
+        """#.utf8)
+        let regions = Data(#"""
+        [{"code":"CH-AI","name":[{"language":"EN","text":"Appenzell Innerrhoden"}],"children":[{"code":"CH-AI-OB","name":[{"language":"EN","text":"Oberegg"}]},{"code":"CH-AI-AP","name":[{"language":"EN","text":"Appenzell"}]}]},
+         {"code":"CH-BE","name":[{"language":"DE","text":"Bern"},{"language":"FR","text":"Berne"}]},{"code":"CH-ZH","name":[{"language":"DE","text":"Zürich"},{"language":"EN","text":"Zurich"}]}]
+        """#.utf8)
+        let kinds = Data(#"[{"code":"CH-BE-VS","name":[{"language":"EN","text":"Primary schools"}]},{"code":"CH-BE-EO","name":[{"language":"EN","text":"Compulsory schools"}]}]"#.utf8)
+
+        // A region with parts named apart is picked by its parts, one with kinds of school by those.
+        let places = try XCTUnwrap(SchoolYear.places(holidays: holidays, regions: regions, kinds: kinds))
+        XCTAssertEqual(places.map { "\($0.code) \($0.name) (\($0.note))" }, [
+            "CH-AI-AP| Appenzell (Appenzell Innerrhoden)", "CH-BE|CH-BE-EO Bern (Compulsory schools)", "CH-BE|CH-BE-VS Bern (Primary schools)",
+            "CH-AI-OB| Oberegg (Appenzell Innerrhoden)", "CH-ZH| Zurich ()",
+        ])
+        // Names come in your language when the list has it.
+        XCTAssertEqual(SchoolYear.places(holidays: holidays, regions: regions, kinds: kinds, languages: ["FR", "DE"])?.map(\.name),
+                       ["Appenzell", "Berne", "Berne", "Oberegg", "Zürich"])
+
+        func names(_ place: String, _ languages: [String] = []) -> [String] {
+            (SchoolYear.found(in: holidays, for: place, languages: languages, calendar: cal) ?? []).map { "\($0.name) \(stamp($0.start))" }
+        }
+        // What holds for the canton holds for the village, what holds for the country for everybody.
+        XCTAssertEqual(names("CH-AI-OB|", ["DE"]), ["Weihnachtsferien 2026-12-19", "Sports holidays 2027-01-30", "National day 2027-08-01"])
+        XCTAssertEqual(names("CH-BE|CH-BE-VS"), ["Spring holidays 2027-04-10", "National day 2027-08-01"])
+        XCTAssertEqual(names("CH-BE|CH-BE-EO"), ["Spring holidays 2027-03-26", "National day 2027-08-01"])
+        // Said twice is one holiday.
+        XCTAssertEqual(names("CH-ZH|"), ["Summer holidays 2027-07-19", "National day 2027-08-01"])
+
+        // Belgium has no regions in the list, only kinds of school: its three communities.
+        let belgium = Data(#"""
+        [{"startDate":"2027-02-08","endDate":"2027-02-14","name":[{"language":"NL","text":"Krokusvakantie"}],"nationwide":false,"groups":[{"code":"BE-NL"}]},
+         {"startDate":"2027-02-22","endDate":"2027-03-07","name":[{"language":"FR","text":"Congé de détente"}],"nationwide":false,"groups":[{"code":"BE-FR"}]}]
+        """#.utf8)
+        let communities = Data(#"[{"code":"BE-NL","name":[{"language":"EN","text":"Flemish community"}]},{"code":"BE-FR","name":[{"language":"EN","text":"French community"}]}]"#.utf8)
+        XCTAssertEqual(SchoolYear.places(holidays: belgium, regions: Data("[]".utf8), kinds: communities)?.map { "\($0.code) \($0.name)" },
+                       ["|BE-NL Flemish community", "|BE-FR French community"])
+        XCTAssertEqual(SchoolYear.found(in: belgium, for: "|BE-FR", calendar: cal)?.map(\.name), ["Congé de détente"])
+        XCTAssertNil(SchoolYear.found(in: belgium, for: "|BE-DE", calendar: cal))
+
+        // One calendar for the whole country: no place to pick.
+        let whole = Data(#"[{"startDate":"2027-02-08","endDate":"2027-02-10","name":[{"language":"EN","text":"Carnival holidays"}],"nationwide":true}]"#.utf8)
+        XCTAssertEqual(SchoolYear.places(holidays: whole, regions: Data("[]".utf8), kinds: Data("[]".utf8)), [])
+        XCTAssertEqual(SchoolYear.found(in: whole, calendar: cal)?.count, 1)
+        // One holiday that starts on another day for every age: the days all of them have off.
+        let ages = Data(#"""
+        [{"startDate":"2027-06-05","endDate":"2027-09-12","name":[{"language":"EN","text":"Summer holidays"}],"nationwide":true},
+         {"startDate":"2027-07-01","endDate":"2027-09-12","name":[{"language":"EN","text":"Summer holidays"}],"nationwide":true},
+         {"startDate":"2027-06-12","endDate":"2027-09-10","name":[{"language":"EN","text":"Summer holidays"}],"nationwide":true},
+         {"startDate":"2027-06-10","endDate":"2027-06-10","name":[{"language":"EN","text":"A day off"}],"nationwide":true}]
+        """#.utf8)
+        XCTAssertEqual(SchoolYear.found(in: ages, calendar: cal)?.map { "\($0.name) \(stamp($0.start)) \(stamp($0.end))" },
+                       ["A day off 2027-06-10 2027-06-10", "Summer holidays 2027-07-01 2027-09-10"])
+        XCTAssertNil(SchoolYear.places(holidays: Data(#"{"error":"busy"}"#.utf8), regions: regions, kinds: kinds))
+
+        // Only Flanders is worked out by rule.
+        XCTAssertEqual(SchoolYear.ruled(country: "BE", place: "|BE-NL", around: now, calendar: cal), SchoolYear.flanders(around: now, calendar: cal))
+        XCTAssertEqual(SchoolYear.ruled(country: "BE", place: "|BE-FR", around: now, calendar: cal), [])
+        XCTAssertEqual(SchoolYear.ruled(country: "NL", place: "|NL-NO", around: now, calendar: cal), [])
+    }
+
     func testASchoolHolidayCountsWithoutBeingInYourList() {
         var store = Store()
         store.settings.workCalendarIDs = ["work"]
@@ -94,6 +164,45 @@ final class SchoolTests: XCTestCase {
         e = engine(store, [trip])
         XCTAssertFalse(e.isDuringHoliday(date(2026, 12, 29, 12)))
         XCTAssertTrue(e.schoolSuggestions.isEmpty)
+    }
+
+    func testTheYearHasSchoolHolidaysAndYourPlansInIt() {
+        var store = Store()
+        store.settings.familyCalendarIDs = ["family"]
+        store.schoolBreaks = SchoolYear.flanders(around: now, calendar: cal)
+        // A plan that is all of the spring break, one that is two weeks of the summer, and days of your own.
+        let spring = store.schoolBreaks.first { $0.name == "Krokusvakantie" }!
+        store.holidays = [Holiday(name: "Skiing", start: spring.start, end: spring.end, status: .open, leadWeeks: 8),
+                          Holiday(name: "Italy", start: date(2027, 7, 10), end: date(2027, 7, 24), status: .booked),
+                          Holiday(name: "Long weekend", start: date(2027, 5, 5), end: date(2027, 5, 9), status: .decided, leadWeeks: 4)]
+        let camp = CalEvent(id: "c", title: "Scout camp", start: date(2027, 9, 18), end: date(2027, 9, 25), isAllDay: true, calendarID: "family")
+        let year = engine(store, [camp]).year
+        let today = cal.startOfDay(for: now)
+        func day(_ d: Date) -> Int { cal.dateComponents([.day], from: today, to: d).day! }
+
+        // Every school holiday of the coming year is a stretch, and the calendar's own long thing too.
+        XCTAssertEqual(year.spans.filter { $0.kind == .school }.map(\.name).prefix(4), ["Kerstvakantie", "Krokusvakantie", "Paasvakantie", "Zomervakantie"])
+        XCTAssertEqual(year.spans.first { $0.kind == .found }?.name, "Scout camp")
+        XCTAssertEqual(year.spans.first { $0.kind == .found }?.days, 7)
+        // A plan knows what it lies in, and whether it is all of it.
+        let skiing = year.spans.first { $0.name == "Skiing" }!, italy = year.spans.first { $0.name == "Italy" }!, weekend = year.spans.first { $0.name == "Long weekend" }!
+        XCTAssertEqual(skiing.within, "Krokusvakantie")
+        XCTAssertTrue(skiing.fills)
+        XCTAssertEqual(italy.within, "Zomervakantie")
+        XCTAssertFalse(italy.fills)
+        XCTAssertNil(weekend.within)
+        // What is open says from when to plan; what is settled does not.
+        XCTAssertEqual(skiing.planFrom, day(spring.start) - 56)
+        XCTAssertNil(italy.planFrom)
+        // The sun rests on plans and on stretches with nothing planned, not on a stretch that has a plan in it.
+        XCTAssertEqual(year.stops.map(\.name).prefix(5), ["Kerstvakantie", "Skiing", "Paasvakantie", "Long weekend", "Italy"])
+        XCTAssertFalse(year.stops.contains { $0.name == "Zomervakantie" })
+        // On a day of the plan it is the plan, elsewhere in the summer the summer, and on an empty day nothing.
+        XCTAssertEqual(year.on(Double(day(date(2027, 7, 12))))?.name, "Italy")
+        XCTAssertEqual(year.on(Double(day(date(2027, 8, 12))))?.name, "Zomervakantie")
+        XCTAssertNil(year.on(Double(day(date(2027, 6, 1)))))
+        XCTAssertEqual(year.nearest(Double(day(date(2027, 5, 14))), reach: 7)?.name, "Long weekend")
+        XCTAssertNil(year.nearest(Double(day(date(2027, 6, 1))), reach: 7))
     }
 
     // MARK: End times

@@ -76,16 +76,15 @@ struct Fields: View {
                 string(n, k)
                     .frame(height: total, alignment: .top)
                     .modifier(Finger(hue: 1.3, drag: false, up: { point, _, _ in tap(point.y, k) }))
-                    .accessibilityRepresentation {
-                        VStack {
-                            ForEach(Array(fields.enumerated()), id: \.element.id) { j, field in
-                                Button([field.text, field.note].filter { !$0.isEmpty }.joined(separator: ", ")) {
-                                    if j == k { shut.toggle() } else { at = j; shut = false }
-                                }
-                            }
+                    .overlay {
+                        GeometryReader { geo in
+                            // Every row where it stands. The one you write in keeps its line to itself: its part is the ball before it.
+                            JosParts(name: name, parts: fields.enumerated().map { j, field in
+                                JosPart(id: field.id, says: [field.text, field.note].filter { !$0.isEmpty }.joined(separator: ", "),
+                                        frame: CGRect(x: 0, y: top + row * Double(j) + (j > k ? gap : 0), width: j == k && field.write != nil ? 44 : geo.size.width, height: row),
+                                        on: j == k, act: { if j == k { shut.toggle() } else { at = j; shut = false } })
+                            })
                         }
-                        .accessibilityElement(children: .contain)
-                        .accessibilityLabel(name)
                     }
                 if let tool = tool(k) {
                     tool
@@ -317,103 +316,15 @@ struct TripOpen: View {
             }
             .sheet(isPresented: $sharing) { ShareSheet(text: model.message(for: trip)).presentationDetents([.medium, .large]) }
         } else {
-            Speck("Gone")
+            // It is not there any more: nothing stays open on it.
+            Color.clear.frame(height: 1).onAppear { if nav.opened == .trip(id) { nav.back() } }
         }
     }
 }
 
 // MARK: One weekly thing of the kids
 
-struct KidOpen: View {
-    @EnvironmentObject private var model: AppModel
-    @EnvironmentObject private var nav: Nav
-    let id: UUID
-
-    private var item: Binding<KidItem>? {
-        guard let index = model.store.kidItems.firstIndex(where: { $0.id == id }) else { return nil }
-        return Binding(get: { index < model.store.kidItems.count ? model.store.kidItems[index] : KidItem(child: "", title: "", weekday: 2, hour: 15, minute: 0) },
-                       set: { if index < model.store.kidItems.count { model.store.kidItems[index] = $0 } })
-    }
-
-    /// The words that were used most come first, each one once.
-    private func ranked(_ words: [String]) -> [String] {
-        var count: [String: Int] = [:], order: [String] = []
-        for word in words.map({ $0.trimmingCharacters(in: .whitespaces) }) where !word.isEmpty {
-            if count[word] == nil { order.append(word) }
-            count[word, default: 0] += 1
-        }
-        return order.enumerated().sorted { (count[$0.element] ?? 0, -$0.offset) > (count[$1.element] ?? 0, -$1.offset) }.map(\.element)
-    }
-
-    var body: some View {
-        if let item {
-            let it = item.wrappedValue, partner = model.store.settings.partnerName
-            // Until an end is set the dials stand an hour after the start. An end is always after the start.
-            let end = it.ends ?? min(23 * 60 + 55, it.starts + 60)
-            let setEnd: (Int) -> Void = { at in
-                let late = max(at, it.starts + 5)
-                item.wrappedValue.endHour = late / 60
-                item.wrappedValue.endMinute = late % 60
-            }
-            // Names used before are one tap away: the children, and what this child does first.
-            let others = model.store.kidItems.filter { $0.id != id }
-            let children = ranked(others.map(\.child))
-            let things = ranked(others.filter { $0.child == it.child }.map(\.title) + others.map(\.title))
-            VStack(alignment: .leading, spacing: 0) {
-            Fields(name: it.label, fields: [
-                JosField("who", write: item.child, "who", hints: children),
-                JosField("what", write: item.title, "what", hints: things),
-                JosField("day", Calendar.current.weekdaySymbols[it.weekday - 1], "day") {
-                    JosChoice(name: "Day", options: weekdayOrder.map { Calendar.current.weekdaySymbols[$0 - 1] },
-                              at: Binding(get: { weekdayOrder.firstIndex(of: it.weekday) ?? 0 }, set: { item.wrappedValue.weekday = weekdayOrder[$0] }), hue: 2)
-                },
-                JosField("time", String(format: "%d:%02d", it.hour, it.minute), "starts") {
-                    HStack(spacing: Jos.s3) {
-                        JosAmount(name: "Hour", min: 6, max: 22, value: Binding(get: { Double(min(22, max(6, it.hour))) }, set: { item.wrappedValue.hour = Int($0) }), unit: "hour")
-                        JosAmount(name: "Minutes", min: 0, max: 55, step: 5, value: Binding(get: { Double(it.minute / 5 * 5) }, set: { item.wrappedValue.minute = Int($0) }),
-                                  unit: "min", format: { String(format: "%02d", Int($0.rounded())) })
-                    }
-                },
-                JosField("ends", it.ends.map(KidItem.clock) ?? "No end time", it.ends == nil ? "" : "ends") {
-                    VStack(alignment: .leading, spacing: Jos.s4) {
-                        HStack(spacing: Jos.s3) {
-                            JosAmount(name: "Hour it ends", min: 6, max: 23, value: Binding(get: { Double(end / 60) }, set: { setEnd(Int($0) * 60 + end % 60) }), unit: "hour")
-                            JosAmount(name: "Minutes it ends", min: 0, max: 55, step: 5, value: Binding(get: { Double(end % 60 / 5 * 5) }, set: { setEnd(end / 60 * 60 + Int($0)) }),
-                                      unit: "min", format: { String(format: "%02d", Int($0.rounded())) })
-                        }
-                        if it.ends != nil {
-                            JosButton(text: "No end time", done: "Gone", wait: 0.5) {
-                                item.wrappedValue.endHour = nil
-                                item.wrappedValue.endMinute = nil
-                            }
-                        }
-                    }
-                },
-                JosField("by", it.owner == .me ? "You" : it.owner == .partner ? partner : "Other", "does it") {
-                    JosChoice(name: "Who does it", options: ["You", partner, "Other"],
-                              at: Binding(get: { Owner.allCases.firstIndex(of: it.owner) ?? 0 }, set: { item.wrappedValue.owner = Owner.allCases[$0] }), hue: 2)
-                },
-                JosField("pickup", it.fetcher == .me ? "You pick up" : it.fetcher == .partner ? "\(partner) picks up" : "Other picks up", "") {
-                    JosChoice(name: "Who picks up", options: ["You", partner, "Other"],
-                              at: Binding(get: { Owner.allCases.firstIndex(of: it.fetcher) ?? 0 }, set: { item.wrappedValue.pickup = Owner.allCases[$0] }), hue: 2)
-                },
-                JosField("pause", it.pausedDuringHolidays ? "Stops" : "Goes on", "in holidays") {
-                    JosSwitch(look: .string, text: "Holidays", words: ("Stops", "Goes on"), on: item.pausedDuringHolidays)
-                },
-            ], fresh: it.child.isEmpty && it.title.isEmpty, done: { nav.back() })
-            JosButton(text: "Remove", done: "Gone", wait: 0.8) {
-                nav.back()
-                model.store.kidItems.removeAll { $0.id == id }
-            }
-            .padding(.top, Jos.s4)
-            }
-            // Left without a name: it was never there.
-            .onDisappear { model.store.kidItems.removeAll { $0.id == id && $0.child.trimmingCharacters(in: .whitespaces).isEmpty && $0.title.trimmingCharacters(in: .whitespaces).isEmpty } }
-        } else {
-            Speck("Gone")
-        }
-    }
-}
+// It lives with the week it hangs in: see `KidEditor` in Kids.swift.
 
 // MARK: One holiday
 
@@ -482,8 +393,12 @@ struct HolidayOpen: View {
             }
             .padding(.top, Jos.s4)
             }
+            // The ring of the year stays on this one, wherever its dates go.
+            .onChange(of: h) { if let stop = model.engine.year.stops.first(where: { $0.holiday?.id == id }) { nav.year = stop.mid } }
+            .onAppear { if let stop = model.engine.year.stops.first(where: { $0.holiday?.id == id }) { nav.year = stop.mid } }
         } else {
-            Speck("Gone")
+            // Taken away on the other page: nothing stays open on it.
+            Color.clear.frame(height: 1).onAppear { if nav.opened == .holiday(id) { nav.back() } }
         }
     }
 }
@@ -492,6 +407,7 @@ struct HolidayOpen: View {
 
 struct SetupPlace: View {
     @EnvironmentObject private var model: AppModel
+    @EnvironmentObject private var nav: Nav
     @State private var picking = false
 
     private var keywords: Binding<String> {
@@ -502,48 +418,63 @@ struct SetupPlace: View {
     }
 
     var body: some View {
+        VStack(alignment: .leading, spacing: Jos.s5) {
+            fields
+            // The questions Berry started with, once more: on the string, where they were.
+            JosWord("Ask the first questions again") { model.startAgain(); nav.go(.radar) }
+        }
+    }
+
+    private var fields: some View {
         let settings = model.store.settings
-        Fields(name: "Set up", fields: [
+        return Fields(name: "Set up", fields: [
             JosField("partner", write: $model.store.settings.partnerName, "partner"),
             JosField("work", "\(settings.workCalendarIDs.count) for work", "calendars") { calendars($model.store.settings.workCalendarIDs) },
             JosField("family", "\(settings.familyCalendarIDs.count) for family", "calendars") { calendars($model.store.settings.familyCalendarIDs) },
             JosField("words", "\(settings.tripKeywords.count) trip words", "in a title") {
                 TripWords(text: keywords.wrappedValue) { keywords.wrappedValue = $0 }
             },
-            JosField("breaks", settings.schoolHolidays ? "Flanders" : "No school holidays", settings.schoolHolidays ? "school holidays" : "") { breaks },
+            JosField("breaks", !settings.schoolHolidays ? "No school holidays" : settings.schoolPlace.isEmpty ? "School holidays" : settings.schoolPlace,
+                     !settings.schoolHolidays ? "" : settings.schoolPlace.isEmpty ? "pick where" : "school holidays") { breaks },
             JosField("school", model.store.schoolDates.isEmpty ? "" : "\(model.store.schoolDates.filter(\.on).count) school dates",
                      model.store.schoolDates.isEmpty ? "school calendar" : model.store.schoolFile) { school },
             JosField("thinks", "\(Think.rules.count - model.store.thinking.off.count) rules", "thinks ahead") { thinks },
             JosField("remind", settings.notificationsEnabled ? "Reminds you" : "Stays quiet", "reminders") {
-                JosSwitch(look: .string, text: "Reminders", on: $model.store.settings.notificationsEnabled)
+                // Turned on, the phone asks once whether Berry may.
+                JosSwitch(look: .string, text: "Reminders", on: Binding(get: { settings.notificationsEnabled }, set: { on in
+                    if on { Task { await model.allowReminders() } } else { model.store.settings.notificationsEnabled = false }
+                }))
             },
             JosField("urgent", "\(settings.tellLeadDays) days", "trip is urgent") {
                 JosAmount(name: "Days before a trip is urgent to share", min: 3, max: 90,
                           value: Binding(get: { Double(settings.tellLeadDays) }, set: { model.store.settings.tellLeadDays = Int($0) }), unit: "days")
             },
-            // With a number a draft opens in the chat with them; without one WhatsApp asks which chat.
-            JosField("phone", write: $model.store.settings.partnerPhone, "WhatsApp number"),
+            // With a number a draft opens in the chat with them; without one the other app asks which chat.
+            JosField("phone", write: $model.store.settings.partnerPhone, "their number"),
+            JosField("writes", Reach.messenger(settings.messenger).name, "writes to them") {
+                JosList(name: "Messaging app", items: Reach.messengers.map {
+                    JosItem(id: $0.id, text: $0.name, note: $0.id == "other" ? $0.note : $0.id == "telegram" ? "A draft, you pick the chat" : "A draft, you send it")
+                }, at: Binding(
+                    get: { Reach.messengers.firstIndex { $0.id == settings.messenger } ?? 0 },
+                    set: { model.store.settings.messenger = Reach.messengers[$0].id }), row: 52, told: true)
+            },
+            JosField("asks", Reach.assistant(settings.assistant).name, "gets your questions") {
+                JosList(name: "Assistant", items: Reach.assistants.map {
+                    JosItem(id: $0.id, text: $0.name, note: $0.carries ? "Question ready, you send it" : $0.opens ? "Question copied, you paste it" : $0.note)
+                }, at: Binding(
+                    get: { Reach.assistants.firstIndex { $0.id == settings.assistant } ?? 0 },
+                    set: { model.store.settings.assistant = Reach.assistants[$0].id }), row: 52, told: true)
+            },
         ])
     }
 
-    /// The school holidays the app knows by itself, and where it has them from.
+    /// The school holidays the app knows by itself: whether, and of where.
     private var breaks: some View {
-        let on = model.store.settings.schoolHolidays, next = Array(model.engine.breaks.filter { $0.end >= Calendar.current.startOfDay(for: Date()) }.prefix(5))
-        let style = Date.FormatStyle().day().month(.abbreviated)
+        let on = model.store.settings.schoolHolidays
         return VStack(alignment: .leading, spacing: Jos.s4) {
-            JosSwitch(look: .string, text: "School holidays", words: ("Flanders", "Off"),
+            JosSwitch(look: .string, text: "School holidays", words: ("Known", "Off"),
                       on: Binding(get: { on }, set: { model.store.settings.schoolHolidays = $0; model.refreshSchool() }))
-            if on {
-                VStack(alignment: .leading, spacing: Jos.s3) {
-                    Fact(model.store.schoolSource == "web" ? "Looked up \((model.store.schoolChecked ?? Date()).formatted(style))" : "Worked out by rule")
-                    ForEach(next) { rest in
-                        VStack(alignment: .leading, spacing: 2) {
-                            Words(rest.name, quiet: true)
-                            Fact("\(rest.start.formatted(style)) to \(rest.end.formatted(style))")
-                        }
-                    }
-                }
-            }
+            if on { SchoolPicker() }
         }
     }
 
@@ -601,7 +532,9 @@ struct SetupPlace: View {
     private func calendars(_ chosen: Binding<Set<String>>) -> some View {
         if !model.hasCalendarAccess {
             JosWrong(text: "No calendar", note: "Allow it") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
+                // Never asked: the phone asks now. After a no, only its Settings can.
+                if model.calendarUnasked { Task { await model.allowCalendars() } }
+                else if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         } else if model.calendars.isEmpty {
             Speck("None")

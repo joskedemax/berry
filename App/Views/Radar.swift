@@ -259,6 +259,8 @@ final class RadarSim: ObservableObject {
     var opens: (Berry) -> Void = { _ in }
     /// The finger came down on the words of a berry, not on the berry.
     private(set) var reading = false
+    /// Where the sun is, in the picture of the string.
+    var sun = CGPoint.zero
 
     let pos = Spring(300, 26), dip = Spring(260, 9), hum = Spring(1500, 9), zoom = Spring(120, 20), spin = Spring(110, 9)
     /// How far the list under the sun is moved up, and how far it can go.
@@ -564,9 +566,10 @@ struct RadarPlace: View {
     @State private var open = false
     /// The berry that is opened, in place of the string: what you can do with it.
     @State private var taken: String?
-    /// Claude was opened with the question of this berry.
-    @State private var asked: String?
-    /// Words that go out by the share sheet, when WhatsApp is not there.
+    /// Where the string is on the screen, so the sun that went out to another app can come back to it.
+    @State private var lineAt = CGRect.zero
+    @Environment(\.scenePhase) private var phase
+    /// Words that go out by the share sheet, when the app for them is not there or the phone is to ask which.
     @State private var sharing: String?
 
     var body: some View {
@@ -577,24 +580,29 @@ struct RadarPlace: View {
             let gutter = (wide ? Jos.s6 : Jos.s4) + insets.leading, clear = 48 + insets.trailing
             let h = min(sim.h, all.count - 1), stop = all[h].stops[min(sim.at, all[h].stops.count - 1)]
             let late = sky.late
+            let berry = stop.berries.first(where: { $0.id == taken && !$0.isDone })
             VStack(alignment: .leading, spacing: 0) {
                 // The day the sun is on, and beside it the ring that says how far you look. Both keep clear of the top.
-                HStack(alignment: .top, spacing: Jos.s2) {
-                    day(stop, short, late)
-                        .padding(.top, short ? Jos.s3 : Jos.s2)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .id("\(h)-\(sim.at)")
-                        .transition(.asymmetric(insertion: .offset(x: 24).combined(with: .opacity), removal: .opacity))
-                    RadarRing(sim: sim, name: all[h].name, touch: touch).padding(.top, short ? 0 : Jos.s3).padding(.trailing, clear + 4)
+                // While a berry is opened they make room: one dial at a time, and the screen is the berry's.
+                if berry == nil {
+                    HStack(alignment: .top, spacing: Jos.s2) {
+                        day(stop, short, late)
+                            .padding(.top, short ? Jos.s3 : Jos.s2)
+                            .frame(maxWidth: .infinity, alignment: .leading)
+                            .id("\(h)-\(sim.at)")
+                            .transition(.asymmetric(insertion: .offset(x: 24).combined(with: .opacity), removal: .opacity))
+                        RadarRing(sim: sim, name: all[h].name, touch: touch).padding(.top, short ? 0 : Jos.s3).padding(.trailing, clear + 4)
+                    }
+                    .padding(.leading, gutter)
+                    .padding(.top, short ? Jos.s3 : Jos.s4)
                 }
-                .padding(.leading, gutter)
-                .padding(.top, short ? Jos.s3 : Jos.s4)
-                if let berry = stop.berries.first(where: { $0.id == taken && !$0.isDone }) {
-                    // One berry, opened, in place of the string.
-                    opened(berry, all, high, late, wide)
-                        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-                        .padding(.leading, gutter).padding(.trailing, clear)
-                        .padding(.bottom, insets.bottom)
+                if let berry {
+                    // One berry, opened, in place of everything: a dial to choose with, a cord to do it.
+                    Launcher(what: berry.what, about: berry.about, choices: choices(berry, all), gutter: gutter, clear: clear, bottom: insets.bottom, wide: wide,
+                             fire: { choice, sun in launch(choice, berry, all, sun) }, close: shut)
+                        .frame(maxWidth: .infinity, maxHeight: .infinity)
+                        .padding(.top, short ? Jos.s3 : Jos.s4)
+                        .id(berry.id)
                         .transition(.opacity)
                 } else if open {
                     // Everything planned on this day, in place of the string.
@@ -622,6 +630,7 @@ struct RadarPlace: View {
                     .padding(.bottom, Jos.s2)
                     // A long list may run on under the bar at the bottom, as far as the glass goes.
                     line(all, josClamp((high - insets.top - insets.bottom) * (wide && short ? 0.6 : 0.54), 300, 440) + insets.bottom, gutter, insets.bottom)
+                        .onGeometryChange(for: CGRect.self) { $0.frame(in: .global) } action: { lineAt = $0 }
                 }
             }
             .animation(still ? nil : .interpolatingSpring(stiffness: 120, damping: 14), value: "\(h)-\(sim.at)")
@@ -635,6 +644,14 @@ struct RadarPlace: View {
             sky.touch(hue)
             if !sim.busy { sky.rest(1.1) }
         }
+        // Back from the app the sun went out to: it draws in again, to the sun on the string.
+        .onChange(of: phase) { _, now in
+            if now == .active { home() }
+            // Gone to the other app, in the middle of the sun's pull. iOS keeps a picture of the screen as it
+            // is now, and shows it first when you come back: so it is finished here, with the string under a full sun.
+            if now == .background, sky.out != nil { taken = nil; sky.settle() }
+        }
+        .onChange(of: nav.place) { if taken != nil { shut() } }
         .onAppear {
             sim.act = { berry, done, skip in act(berry, done, skip) }
             let far = UserDefaults.standard.integer(forKey: "far"), on = UserDefaults.standard.integer(forKey: "stop")
@@ -756,75 +773,68 @@ struct RadarPlace: View {
         .padding(.top, high <= 712 ? Jos.s3 : Jos.s4)
     }
 
-    /// One berry, opened: more to do with it than done. Claude gets a question with what Berry knows,
-    /// your partner a few words in WhatsApp. Both open with the words ready; you send them yourself.
-    private func opened(_ berry: Berry, _ all: [Horizon], _ high: Double, _ late: Bool, _ wide: Bool) -> some View {
-        let size: Double = high <= 712 ? 24 : 28, ink = sky.lit ? Jos.nightInk : Jos.ink
-        let question = Outward.question(berry, model, all), draft = Outward.draft(berry, model)
-        let partner = model.store.settings.partnerName.trimmingCharacters(in: .whitespaces)
-        let one = GridItem(.flexible(), spacing: Jos.s5, alignment: .topLeading)
-        func settle(_ skip: Bool) {
-            guard let cord = sim.cords.first(where: { $0.berry.id == berry.id }) else { return }
-            sky.touch(hue)
-            sky.rest()
-            withAnimation(still ? nil : .easeOut(duration: 0.25)) { taken = nil }
-            sim.toggle(cord, gone: skip)
+    /// What the dial of an opened berry offers: more than done. The assistant you picked gets a question with
+    /// what Berry knows, your partner a few words in the messaging app you picked. You send them yourself.
+    private func choices(_ berry: Berry, _ all: [Horizon]) -> [Launch] {
+        let settings = model.store.settings, partner = settings.partnerName.trimmingCharacters(in: .whitespaces)
+        var list: [Launch] = []
+        if Outward.question(berry, model, all) != nil {
+            let assistant = Reach.assistant(settings.assistant)
+            list.append(Launch(kind: .ask, name: assistant.ask, note: assistant.note))
         }
-        return VStack(alignment: .leading, spacing: Jos.s4) {
-            word("Back to the string", late) { taken = nil }
-            ScrollView {
-                VStack(alignment: .leading, spacing: high <= 712 ? Jos.s4 : Jos.s5) {
-                    VStack(alignment: .leading, spacing: Jos.s1) {
-                        Text(berry.what).font(Jos.font(size)).tracking(-0.035 * size).foregroundStyle(ink)
-                            .lineLimit(3).multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                        Text.fact(berry.about).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
-                    }
-                    LazyVGrid(columns: wide ? [one, one] : [one], alignment: .leading, spacing: Jos.s4) {
-                        if let question {
-                            choice("Ask Claude", asked == berry.id ? "Copied too, to paste if the box is empty" : "The question is ready, you send it", late) {
-                                asked = berry.id
-                                Outward.ask(question)
-                            }
-                        }
-                        if let draft {
-                            choice("Write to \(partner.isEmpty ? "your partner" : partner)", "A draft in WhatsApp, you send it", late) {
-                                Outward.write(draft, model) { sharing = draft }
-                            }
-                        }
-                        choice("Done", berry.done, late, ring: true) { settle(false) }
-                        choice("Not needed", berry.skip, late, ring: true) { settle(true) }
-                    }
-                }
-                .frame(maxWidth: .infinity, alignment: .leading)
-                .padding(.bottom, Jos.s5)
-            }
-            .scrollIndicators(.hidden)
+        if Outward.draft(berry, model) != nil {
+            list.append(Launch(kind: .write, name: "Write to \(partner.isEmpty ? "your partner" : partner)", note: Reach.messenger(settings.messenger).note))
         }
-        .padding(.top, high <= 712 ? Jos.s3 : Jos.s4)
+        list.append(Launch(kind: .done, name: "Done", note: berry.done))
+        list.append(Launch(kind: .skip, name: "Not needed", note: berry.skip))
+        return list
     }
 
-    /// Something to do with the opened berry: a ball like the ones in the list, a ring for what makes it one.
-    private func choice(_ what: String, _ note: String, _ late: Bool, ring: Bool = false, _ act: @escaping () -> Void) -> some View {
-        Button(action: act) {
-            HStack(alignment: .top, spacing: Jos.s3 + 3) {
-                Group {
-                    if ring { Circle().strokeBorder(sky.lit ? Jos.nightInk : Jos.ink, lineWidth: 1.25) } else { Circle().fill(sky.lit ? Jos.nightInk : Jos.dot) }
-                }
-                .frame(width: 22, height: 22).padding(.top, 3)
-                VStack(alignment: .leading, spacing: Jos.s1) {
-                    Text(what).font(Jos.font(22)).tracking(-0.66).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                    Text.fact(note).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
-                        .multilineTextAlignment(.leading).fixedSize(horizontal: false, vertical: true)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.vertical, Jos.s2)
-            .contentShape(Rectangle())
+    /// The opened berry is put away, and the sky goes with it.
+    private func shut() {
+        withAnimation(still ? nil : .easeOut(duration: 0.25)) { taken = nil }
+        sky.rest(0.15)
+    }
+
+    /// The cord of an opened berry was pulled. `sun` is where the sun is on the screen by now.
+    private func launch(_ choice: Launch, _ berry: Berry, _ all: [Horizon], _ sun: CGPoint) {
+        switch choice.kind {
+        case .done, .skip:
+            guard let cord = sim.cords.first(where: { $0.berry.id == berry.id }) else { return shut() }
+            withAnimation(still ? nil : .easeOut(duration: 0.25)) { taken = nil }
+            // The sky keeps the color the dial gave it, and goes quiet from there.
+            sky.rest()
+            sim.toggle(cord, gone: choice.kind == .skip)
+        case .ask:
+            guard let question = Outward.question(berry, model, all) else { return shut() }
+            // With no app of its own to open, the sun draws back and the phone asks which app gets the question.
+            leave(sun) { Outward.ask(question, model) { taken = nil; home(); sharing = question } }
+        case .write:
+            guard let draft = Outward.draft(berry, model) else { return shut() }
+            // Without the app the sun draws back, and the words go to the share sheet.
+            leave(sun) { Outward.write(draft, model) { taken = nil; home(); sharing = draft } }
         }
-        .buttonStyle(.plain)
-        .padding(.vertical, -Jos.s2)
-        .accessibilityLabel(what)
+    }
+
+    /// Out to another app in one movement: the sun grows in the middle of the dial, shoots to the edge and
+    /// pulls across. The app is asked for when it takes hold of the edge, so it comes in behind the pull.
+    private func leave(_ sun: CGPoint, _ open: @escaping () -> Void) {
+        sky.out(from: sun)
+        DispatchQueue.main.asyncAfter(deadline: .now() + (still ? 0.1 : Out.ask)) {
+            open()
+            // Under the sun, once it is over everything, the string is put back: that is what you come home to.
+            DispatchQueue.main.asyncAfter(deadline: .now() + (still ? 0.15 : Out.total - Out.ask + 0.05)) { taken = nil }
+            // The other app never came: the sun draws back by itself.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2.5) { if UIApplication.shared.applicationState == .active { home() } }
+        }
+    }
+
+    /// The sun that went out draws back in, to the sun on the string, and the sky goes quiet.
+    private func home() {
+        guard sky.flood != nil else { return }
+        taken = nil
+        sky.ebb(to: CGPoint(x: lineAt.minX + sim.sun.x, y: lineAt.minY + sim.sun.y), radius: R)
+        sky.rest(0.5)
     }
 
     private func act(_ berry: Berry, _ done: Bool, _ skip: Bool) {
@@ -874,6 +884,7 @@ struct RadarPlace: View {
             }
             let stretch = still ? 0 : josClamp(abs(sim.pos.v) * 0.02, 0, 0.13), rx = R * (1 + stretch), ry = R * (1 - stretch * 0.7)
             g.fill(Path(ellipseIn: CGRect(x: sx - rx, y: f(sx) - ry, width: 2 * rx, height: 2 * ry)), with: .color(pal.glow))
+            sim.sun = CGPoint(x: sx, y: f(sx))
 
             let slots = sim.slots(k, at, gutter), gap = josClamp(W * 0.05, 20, 64)
             let wide = min(slots.count > 1 ? 250 : 320, (W - 2 * gutter - Double(slots.count - 1) * gap) / Double(max(1, slots.count)))
@@ -912,7 +923,11 @@ struct RadarPlace: View {
                     c.listed = true
                     c.show = josClamp(c.show + dt * 6, 0, 1)
                     let high = max(48, bigSize.height + Jos.s1 + smallSize.height + Jos.s3), fade = faded(c.y)
-                    if fade > 0.5 { c.row = (c.y - 14, c.y - 14 + high) }
+                    if fade > 0.5 {
+                        c.row = (c.y - 14, c.y - 14 + high)
+                        let long = max(bigSize.width, smallSize.width) + 1
+                        c.text = CGRect(x: right ? c.x - 26 - long : c.x + 26, y: c.y - 14, width: long, height: bigSize.height + Jos.s1 + smallSize.height)
+                    }
                     var words = g
                     words.opacity = c.show * fade * seen[k]
                     words.draw(big, in: CGRect(x: right ? c.x - 26 - bigSize.width : c.x + 26, y: c.y - 14, width: bigSize.width + 1, height: bigSize.height + 1))
@@ -1007,17 +1022,25 @@ struct RadarPlace: View {
                 if acted, list { sky.touch(hue) }
                 if acted || (berry && !list) { sky.rest() }
             })
-        .accessibilityRepresentation {
-            VStack {
-                ForEach(sim.hanging(sim.k, sim.now).map(\.berry)) { berry in
-                    Button(berry.isDone ? "\(berry.isSkipped ? berry.skip : berry.done). Undo" : "\(berry.what), \(berry.about). Done: \(berry.done)") {
-                        if let cord = sim.cords.first(where: { $0.berry.id == berry.id }) { sim.toggle(cord) }
-                    }
-                    if !berry.isDone { Button("Open \(berry.what)") { sim.opens(berry) } }
-                }
-                Button("Next thing") { sim.next() }
-            }
+        // What hangs at the sun, where it hangs. The drawing moves by itself, so this looks again now and then.
+        .overlay { TimelineView(.periodic(from: .now, by: 0.4)) { _ in JosParts(name: "What needs you", parts: hanging()) } }
+    }
+
+    /// Each berry under the sun and the words beside it, the sun itself, and the stop to either side of it.
+    private func hanging() -> [JosPart] {
+        var all: [JosPart] = []
+        func box(_ x: Double, _ y: Double) -> CGRect { CGRect(x: x - 22, y: y - 22, width: 44, height: 44) }
+        for cord in sim.hanging(sim.k, sim.now) where cord.show > 0.5 && !(cord.listed && cord.row == nil) {
+            let berry = cord.berry
+            all.append(JosPart(id: berry.id, says: cord.open ? "\(berry.what), \(berry.about)" : cord.gone ? berry.skip : berry.done,
+                               value: cord.open ? "To do" : "Done", frame: box(cord.x, cord.y), act: { sim.toggle(cord) }))
+            if cord.open, let text = cord.text { all.append(JosPart(id: "open " + berry.id, says: "Open \(berry.what)", frame: text, act: { sim.opens(berry) })) }
         }
+        let far = sim.travel(sim.k)
+        if sim.now > 0 { all.append(JosPart(id: "nearer", says: "One nearer", frame: box(sim.sun.x - far, MID), act: { sim.go(sim.k, sim.now - 1) })) }
+        if Double(sim.now) < sim.last { all.append(JosPart(id: "further", says: "One further", frame: box(sim.sun.x + far, MID), act: { sim.go(sim.k, sim.now + 1) })) }
+        all.append(JosPart(id: "next", says: "Next thing", frame: box(sim.sun.x, sim.sun.y), act: { sim.next() }))
+        return all
     }
 }
 

@@ -104,7 +104,7 @@ public enum Think {
         ThinkRule(id: "camp", name: "Summer camp", note: "sign up"),
         ThinkRule(id: "ids", name: "ID cards", note: "before a holiday"),
         ThinkRule(id: "seasons", name: "Shoes and coats", note: "spring, autumn"),
-        ThinkRule(id: "feasts", name: "Feast days", note: "Sinterklaas, Christmas"),
+        ThinkRule(id: "feasts", name: "Feast days", note: "presents in time"),
         ThinkRule(id: "partner", name: "Your partner", note: "Valentine, Mother's Day"),
         ThinkRule(id: "schoolyear", name: "School year", note: "supplies, teachers"),
         ThinkRule(id: "signup", name: "Hobbies", note: "sign up in June"),
@@ -135,7 +135,7 @@ extension RadarEngine {
     public func ideaKey(_ event: CalEvent) -> String { "\(event.id)|\(event.title)" }
 
     private var kidNames: [String] {
-        Array(Set(store.kidItems.map { $0.child.trimmingCharacters(in: .whitespaces) }.filter { !$0.isEmpty }))
+        store.kids
     }
 
     private func names(_ title: String, _ names: [String]) -> String? {
@@ -258,7 +258,10 @@ extension RadarEngine {
             add("partner", "valentine", next(2, 14), 5, "Something for \(partner)", "Valentine", "It is ready", "Not this year")
         }
         guard kids else { return out }
-        add("feasts", "sint", next(12, 6), 21, "Presents for Sinterklaas", "Sinterklaas", "The presents are ready", "No presents this year")
+        // Sinterklaas comes where he is known.
+        if ["BE", "NL", "LU"].contains(store.settings.country) {
+            add("feasts", "sint", next(12, 6), 21, "Presents for Sinterklaas", "Sinterklaas", "The presents are ready", "No presents this year")
+        }
         if !partner.isEmpty {
             add("partner", "mothers", mothersDay, 7, "Something for Mother's Day", "Mother's Day", "It is ready", "Not this year")
         }

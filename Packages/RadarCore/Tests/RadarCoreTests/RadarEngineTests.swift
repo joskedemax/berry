@@ -17,6 +17,8 @@ final class RadarEngineTests: XCTestCase {
 
     func baseStore() -> Store {
         var s = Store()
+        s.settings.partnerName = "Alex"
+        s.settings.country = "BE"
         s.settings.workCalendarIDs = ["work"]
         s.settings.familyCalendarIDs = ["family"]
         return s
@@ -286,10 +288,57 @@ final class RadarEngineTests: XCTestCase {
         XCTAssertEqual(try JSONDecoder().decode(Snapshot.self, from: JSONEncoder().encode(snapshot)), snapshot)
     }
 
+    func testChildrenAreAListOfTheirOwn() throws {
+        var store = baseStore()
+        store.kidItems = [KidItem(child: "Sam", title: "basket", weekday: 3, hour: 16, minute: 45),
+                          KidItem(child: "Noor en sam", title: "scouts", weekday: 1, hour: 9, minute: 0),
+                          KidItem(child: "", title: "school", weekday: 2, hour: 8, minute: 30)]
+        // Anyone a weekly thing names is a child, each once.
+        XCTAssertEqual(store.kids, ["Sam", "Noor"])
+        // A child can be there before anything of theirs is, and shows after a save.
+        store.addChild("Mila")
+        store.addChild("mila ")
+        XCTAssertEqual(store.kids, ["Sam", "Noor", "Mila"])
+        XCTAssertEqual(try JSONDecoder().decode(Store.self, from: JSONEncoder().encode(store)).kids, ["Sam", "Noor", "Mila"])
+        // A week is Monday first: what names the child, what they share, and what names nobody.
+        XCTAssertEqual(store.week(of: "Sam").map(\.title), ["school", "basket", "scouts"])
+        XCTAssertEqual(store.week(of: "Noor").map(\.title), ["school", "scouts"])
+        XCTAssertEqual(store.week(of: "Mila").map(\.title), ["school"])
+        // A new name goes everywhere.
+        store.renameChild("Sam", to: "Samuel")
+        XCTAssertEqual(store.kids, ["Samuel", "Noor", "Mila"])
+        XCTAssertEqual(store.kidItems.map(\.child), ["Samuel", "Noor & Samuel", ""])
+        // Taking a child away takes what was theirs alone; what they shared stays with the others.
+        store.removeChild("Samuel")
+        XCTAssertEqual(store.kids, ["Noor", "Mila"])
+        XCTAssertEqual(store.kidItems.map(\.label), ["Noor: scouts", "school"])
+    }
+
     func testAnOlderSaveStillOpens() throws {
         let old = #"{"settings":{"partnerName":"Alex","workCalendarIDs":[],"familyCalendarIDs":[],"tripKeywords":[],"tellLeadDays":21,"notificationsEnabled":true},"kidItems":[],"holidays":[],"tripStates":{}}"#
         let store = try JSONDecoder().decode(Store.self, from: Data(old.utf8))
         XCTAssertEqual(store.settings.partnerName, "Alex")
         XCTAssertTrue(store.thinking.guesses)
+        // It was in use before there was a first run: nobody is asked to start again.
+        XCTAssertTrue(store.settings.started)
+        // A phone that has nothing saved starts with the first run, and keeps what was answered.
+        var new = Store()
+        XCTAssertFalse(new.settings.started)
+        new.settings.answered = ["calendar"]
+        let again = try JSONDecoder().decode(Store.self, from: JSONEncoder().encode(new))
+        XCTAssertFalse(again.settings.started)
+        XCTAssertEqual(again.settings.answered, ["calendar"])
+    }
+
+    func testPlanningAloneThereIsNobodyToTell() {
+        let trip = CalEvent(id: "a", title: "Client visit Berlin", start: date(2027, 1, 12, 8), end: date(2027, 1, 14, 18), calendarID: "work")
+        var store = baseStore()
+        XCTAssertTrue(engine(store, [trip]).attention.contains { $0.kind == .tellPartner })
+        store.settings.partnerName = ""
+        store.settings.alone = true
+        XCTAssertFalse(engine(store, [trip]).attention.contains { $0.kind == .tellPartner })
+        // A name written later is someone to tell again.
+        store.settings.partnerName = "Alex"
+        XCTAssertTrue(engine(store, [trip]).attention.contains { $0.kind == .tellPartner })
     }
 }

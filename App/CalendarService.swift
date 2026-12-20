@@ -12,6 +12,8 @@ final class CalendarService {
     private let eventStore = EKEventStore()
 
     var hasAccess: Bool { EKEventStore.authorizationStatus(for: .event) == .fullAccess }
+    /// Nobody was asked yet.
+    var unasked: Bool { EKEventStore.authorizationStatus(for: .event) == .notDetermined }
 
     func requestAccess() async -> Bool {
         (try? await eventStore.requestFullAccessToEvents()) ?? false

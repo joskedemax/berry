@@ -79,18 +79,76 @@ final class ReachTests: XCTestCase {
         // A number is written many ways; WhatsApp wants digits with the country in front.
         XCTAssertEqual(Reach.number("+32 470 12 34 56"), "32470123456")
         XCTAssertEqual(Reach.number("0032 (0)470/12.34.56".replacingOccurrences(of: "(0)", with: "")), "32470123456")
-        XCTAssertEqual(Reach.number("0470 12 34 56"), "32470123456")
-        XCTAssertEqual(Reach.number("0612345678", home: "31"), "31612345678")
+        XCTAssertEqual(Reach.number("0470 12 34 56", home: Reach.home("be")), "32470123456")
+        XCTAssertEqual(Reach.number("0612345678", home: Reach.home("NL")), "31612345678")
         XCTAssertEqual(Reach.number("Alex"), "")
         XCTAssertEqual(Reach.number("123"), "")
+        // A number written the way it is at home, in a country Berry does not know: no guess is made.
+        XCTAssertEqual(Reach.number("0470 12 34 56", home: Reach.home("XX")), "")
 
         XCTAssertEqual(Reach.whatsapp("Past dat?", to: "+32 470 12 34 56")?.absoluteString, "https://wa.me/32470123456?text=Past%20dat%3F")
         // Without a number WhatsApp asks which chat.
         XCTAssertEqual(Reach.whatsapp("Past dat?")?.absoluteString, "https://wa.me/?text=Past%20dat%3F")
     }
 
+    func testAQuestionGoesToTheAssistantYouPicked() throws {
+        let words = "Help me plan it: 50% & more"
+        // Claude gets the question in the box. Nothing is sent.
+        let claude = Reach.assistant("claude")
+        XCTAssertEqual(claude.link(words), Reach.claude(words))
+        XCTAssertEqual(claude.ask, "Ask Claude")
+        XCTAssertEqual(claude.note, "The question is ready, you send it")
+        // The others open on a new chat with nothing in the link: the question is copied, and you paste it.
+        for id in ["chatgpt", "gemini", "copilot", "perplexity", "grok", "lechat"] {
+            let it = Reach.assistant(id), link = try XCTUnwrap(it.link(words))
+            XCTAssertEqual(it.id, id)
+            XCTAssertEqual(link.scheme, "https")
+            XCTAssertNil(link.query, "\(id) gets nothing in its link")
+            XCTAssertFalse(link.absoluteString.contains("50"))
+            XCTAssertEqual(it.note, "The question is copied, you paste it")
+        }
+        XCTAssertEqual(Reach.assistant("chatgpt").ask, "Ask ChatGPT")
+        // Another one: the phone asks which app.
+        XCTAssertNil(Reach.assistant("other").link(words))
+        XCTAssertEqual(Reach.assistant("other").ask, "Ask an assistant")
+        XCTAssertEqual(Reach.assistant("other").note, "Your phone asks which app")
+        // One that is gone from the list falls back on the first.
+        XCTAssertEqual(Reach.assistant("gone").id, "claude")
+        XCTAssertEqual(Set(Reach.assistants.map(\.id)).count, Reach.assistants.count)
+    }
+
+    func testAFewWordsOpenInTheAppYouPicked() {
+        let words = "Past dat? 50% & meer"
+        XCTAssertEqual(Reach.messenger("whatsapp").link(words, to: "0470 12 34 56", home: "32")?.absoluteString,
+                       "https://wa.me/32470123456?text=Past%20dat%3F%2050%25%20%26%20meer")
+        // Messages takes the number as it is written, and the words after it.
+        XCTAssertEqual(Reach.messenger("messages").link(words, to: "+32 470 12 34 56")?.absoluteString, "sms:+32470123456&body=Past%20dat%3F%2050%25%20%26%20meer")
+        XCTAssertEqual(Reach.messenger("messages").link(words, to: "0470 12 34 56")?.absoluteString, "sms:0470123456&body=Past%20dat%3F%2050%25%20%26%20meer")
+        XCTAssertEqual(Reach.messenger("messages").link("Hi")?.absoluteString, "sms:&body=Hi")
+        // Telegram has no chat by number: you pick it there.
+        XCTAssertEqual(Reach.messenger("telegram").link("Hi there", to: "+32 470 12 34 56")?.absoluteString, "tg://msg?text=Hi%20there")
+        XCTAssertNil(Reach.messenger("other").link(words))
+        XCTAssertEqual(Reach.messenger("gone").id, "whatsapp")
+    }
+
+    func testTheQuestionSaysWhereYouLive() {
+        let matter = Reach.Matter(what: "Are the ID cards still valid?", about: "Summer, in 6 weeks", kind: "ids", today: date(2026, 12, 19, 9), country: "Portugal")
+        let text = Reach.question(matter, calendar: cal)
+        XCTAssertTrue(text.contains("Today is Saturday, 19 December 2026. We live in Portugal."))
+        XCTAssertTrue(text.contains("renew our ID cards and passports"))
+        XCTAssertFalse(text.contains("Belgium"))
+    }
+
     func testAnOlderSaveHasNoNumber() throws {
         let old = #"{"settings":{"partnerName":"Alex"},"kidItems":[],"holidays":[],"tripStates":{}}"#
-        XCTAssertEqual(try JSONDecoder().decode(Store.self, from: Data(old.utf8)).settings.partnerPhone, "")
+        let settings = try JSONDecoder().decode(Store.self, from: Data(old.utf8)).settings
+        XCTAssertEqual(settings.partnerPhone, "")
+        // What it used before there was a choice is what it keeps using.
+        XCTAssertEqual(settings.assistant, "claude")
+        XCTAssertEqual(settings.messenger, "whatsapp")
+        XCTAssertEqual([settings.country, settings.schoolRegion, settings.schoolPlace], ["BE", "|BE-NL", "Flanders"])
+        // A new one starts with nobody's name and no place, and keeps that when saved.
+        let fresh = try JSONDecoder().decode(Settings.self, from: JSONEncoder().encode(Settings()))
+        XCTAssertEqual([fresh.partnerName, fresh.country, fresh.schoolRegion, fresh.schoolPlace], ["", "", "", ""])
     }
 }

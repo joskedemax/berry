@@ -40,7 +40,9 @@ enum Jos {
     }
 
     static func font(_ size: CGFloat) -> Font { Font(uiFont(size)) }
-    static func mono(_ size: CGFloat = 12) -> Font { Font.custom("DMMono-Regular", fixedSize: size) }
+    static func mono(_ size: CGFloat = 12, medium: Bool = false) -> Font {
+        Font.custom(medium ? "DMMono-Medium" : "DMMono-Regular", fixedSize: size)
+    }
 
     static func skyColor(_ hue: Double) -> Color {
         let p = min(3.999, max(0, hue)), i = Int(p), t = p - Double(i)
@@ -99,8 +101,22 @@ final class Sky: ObservableObject {
     /// For pictures: the sky stays once it is there.
     var stay = false
 
+    /// The hue of this very moment. Under a dial that turns it changes with every picture: far too often
+    /// to tell every view. The background reads it by itself (`SkyBack`), and `hue`, which all views hear
+    /// of, only moves along when that changes something for them.
+    private(set) var live = 1.3
+
+    /// The sky is there and a dial turns it. Call it as often as you like, also while drawing.
+    func follow(_ hue: Double) {
+        live = hue
+        // Past 3.1 small letters turn light: that the views must know.
+        guard (hue > 3.1) != (self.hue > 3.1) else { return }
+        DispatchQueue.main.async { if (self.live > 3.1) != (self.hue > 3.1) { self.hue = self.live } }
+    }
+
     func touch(_ hue: Double = 1.3) {
         turn += 1
+        live = hue
         self.hue = hue
         withAnimation(.easeOut(duration: 0.3)) { on = true }
         // The colors of everything on it turn a moment later, when the sky is half there.
@@ -124,6 +140,68 @@ final class Sky: ObservableObject {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.29) { if self.turn == mine { self.lit = false } }
         }
     }
+
+    // The sun can go over the whole screen: the way out to another app, and the way back in.
+
+    /// The sun is on its way out, or is out. Nil: it is not.
+    @Published private(set) var out: Out?
+    /// Where on the screen the sun draws back to. Nil: it is not over the screen.
+    @Published private(set) var flood: CGPoint?
+    /// 0: as large as the sun it goes back to. 1: over everything.
+    @Published private(set) var full = 0.0
+    private(set) var floodFrom = 16.0
+    private var tide = 0
+
+    /// The sun goes out, from the middle of the dial at `point`.
+    func out(from point: CGPoint) {
+        tide += 1
+        floodFrom = 16
+        flood = point
+        full = 1
+        out = Out(start: Date(), from: point)
+    }
+
+    /// The way out is over, whatever was left of it: the sun is over everything.
+    func settle() {
+        guard let now = out else { return }
+        out = Out(start: .distantPast, from: now.from)
+    }
+
+    /// The sun draws back: to where it is, or to another sun on the screen.
+    func ebb(to point: CGPoint? = nil, radius: Double = 0) {
+        guard flood != nil else { return }
+        tide += 1
+        let mine = tide
+        out = nil
+        if let point { flood = point }
+        floodFrom = radius
+        withAnimation(.easeOut(duration: 0.5)) { full = 0 }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.52) { if self.tide == mine { self.flood = nil } }
+    }
+}
+
+/// The sky itself, behind a page. While it is there it looks up its color for every picture, so a dial can
+/// turn it without any other view having to be made again.
+struct SkyBack: View {
+    @EnvironmentObject private var sky: Sky
+
+    var body: some View {
+        TimelineView(.animation(paused: !sky.on)) { _ in Jos.skyColor(sky.live) }
+            .opacity(sky.on ? 1 : 0)
+    }
+}
+
+/// The sun on its way out to another app. It starts in the middle of the dial, grows there, shoots to the
+/// right edge, takes hold, and pulls across with the other app behind it. Seconds, counted from `start`.
+struct Out: Equatable {
+    var start: Date
+    var from: CGPoint
+
+    static let grow = 0.2, shot = 0.18, grip = 0.06, pull = 0.52
+    /// When the pull begins, and when it is over.
+    static let wait = grow + shot + grip, total = grow + shot + grip + pull
+    /// The other app is asked for when the sun takes hold of the edge, so it comes in behind the pull.
+    static let ask = grow + shot
 }
 
 /// The colors of this moment: at rest, or while the sky is there.
@@ -357,5 +435,52 @@ struct Finger: ViewModifier {
                 up(point, .zero, true)
             }
         }
+    }
+}
+
+// MARK: Parts: what is drawn, found
+
+/// One thing in a drawing: what it says, where it is, and what a tap there does.
+struct JosPart: Identifiable {
+    var id: String
+    var says: String
+    var value = ""
+    var frame: CGRect
+    var on = false
+    var act: () -> Void = {}
+    /// One step up or down, for something that is set and not tapped.
+    var step: ((Bool) -> Void)?
+}
+
+/// A drawing has no parts that VoiceOver, or a test, could find. This lays a part over each thing that is
+/// drawn, where it is drawn. It is not there for a finger: every touch goes through to the drawing under it.
+struct JosParts: View {
+    var name: String
+    var parts: [JosPart]
+
+    var body: some View {
+        ZStack(alignment: .topLeading) {
+            Color.clear
+            ForEach(parts) { part in one(part) }
+        }
+        .allowsHitTesting(false)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
+    }
+
+    @ViewBuilder
+    private func one(_ part: JosPart) -> some View {
+        let box = Color.clear.frame(width: max(8, part.frame.width), height: max(8, part.frame.height))
+            .accessibilityElement()
+            .accessibilityLabel(part.says)
+            .accessibilityValue(part.value)
+        Group {
+            if let step = part.step {
+                box.accessibilityAdjustableAction { step($0 == .increment) }
+            } else {
+                box.accessibilityAddTraits(part.on ? [.isButton, .isSelected] : .isButton).accessibilityAction { part.act() }
+            }
+        }
+        .offset(x: part.frame.minX, y: part.frame.minY)
     }
 }

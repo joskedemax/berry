@@ -135,7 +135,8 @@ public struct RadarEngine: Sendable {
         var items: [AttentionItem] = []
         for trip in trips {
             let days = daysUntil(trip.start)
-            if !trip.told {
+            // Planning alone there is nobody to tell.
+            if !trip.told, !store.settings.solo {
                 items.append(AttentionItem(
                     id: "tell|\(trip.id)", kind: .tellPartner,
                     title: "Tell \(partner): \(trip.title)",

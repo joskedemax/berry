@@ -80,6 +80,8 @@ final class Nav: ObservableObject {
     @Published var opened: Opened?
     /// Where you came from, when a thing was opened from another place.
     @Published var from: Place?
+    /// The day the ring of the holidays stands on, counted from today. Nil until you turn it or change something there.
+    @Published var year: Double?
 
     /// A thing opens in the place it belongs to. The cord takes you back to where you were.
     func open(_ thing: Opened) {
@@ -124,13 +126,15 @@ struct RootView: View {
         GeometryReader { geo in
             // An open folding phone has a left and a right page; they meet at the fold.
             let insets = geo.safeAreaInsets
-            let wide = geo.size.width >= 600 && geo.size.height >= 500
+            // The whole screen counts, not what the keyboard leaves of it: a page that turns narrow when you
+            // start to write would throw away the line you write in.
+            let wide = geo.size.width >= 600 && geo.size.height + insets.top + insets.bottom >= 500
             JosPlaces(menu: menu, names: Place.allCases.map(\.name),
                       at: Binding(get: { nav.place.rawValue }, set: { nav.go(Place(rawValue: $0) ?? .radar) }),
                       trailing: insets.trailing, lit: sky.lit) { i in
                 ZStack(alignment: .topLeading) {
                     Jos.panel
-                    sky.color.opacity(sky.on ? 1 : 0)
+                    SkyBack()
                     card(Place(rawValue: i) ?? .radar, insets, wide, geo.size.width + insets.leading + insets.trailing)
                 }
             }
@@ -140,6 +144,8 @@ struct RootView: View {
             }
         }
         .background { Jos.panel.ignoresSafeArea() }
+        // On the way out to another app the sun grows over everything, the clock included.
+        .overlay { Flood().ignoresSafeArea() }
         .environmentObject(sky)
         .environmentObject(nav)
         .environmentObject(keys)
@@ -154,31 +160,38 @@ struct RootView: View {
     private func card(_ place: Place, _ insets: EdgeInsets, _ wide: Bool, _ width: Double) -> some View {
         let opened = nav.place == place ? nav.opened : nil
         if place == .radar {
-            RadarPlace(insets: insets)
+            // Before the string is yours it holds a few questions.
+            if model.store.settings.started { RadarPlace(insets: insets).transition(.opacity) }
+            else { StartPlace(insets: insets).transition(.opacity) }
         } else if wide {
             // Open: the list on the left page, the one you opened on the right page.
             let half = width / 2
             HStack(alignment: .top, spacing: 0) {
                 column(top: insets.top, lead: Jos.s6 + insets.leading, trail: Jos.s4) {
                     Words(place.name, .say).padding(.top, Jos.s5).padding(.bottom, Jos.s3)
-                } below: { list(place) }
+                } below: { list(place, wide: true) }
                     .frame(width: half)
-                column(top: insets.top, lead: Jos.s5, trail: Jos.s6 + insets.trailing + 48) {
+                // The right page keeps clear of the cord of the menu, and no more than that: words need the room.
+                column(top: insets.top, lead: Jos.s5, trail: Jos.s4 + insets.trailing + 48) {
                     if let from = nav.from, opened != nil { JosBack(text: from.name) { nav.back() } } else { Color.clear.frame(height: Jos.s5 + 38 + Jos.s3) }
                 } below: {
                     if let opened { thing(opened).id(opened) }
+                    // The year has the left page to itself: what the sun is on stands here.
+                    else if place == .holidays { HolidaysPlace(part: .words) }
                 }
                 .frame(width: half)
             }
         } else {
+            // What the kids do opens where it hangs, in their week. Everything else opens as a page of its own.
+            let page = place == .kids ? nil : opened
             column(top: insets.top, lead: Jos.s4 + insets.leading, trail: Jos.s4 + insets.trailing) {
-                if opened != nil {
+                if page != nil {
                     JosBack(text: (nav.from ?? place).name) { nav.back() }
                 } else {
                     Words(place.name, .say).padding(.top, Jos.s5).padding(.bottom, Jos.s3)
                 }
             } below: {
-                if let opened { thing(opened).id(opened) } else { list(place) }
+                if let page { thing(page).id(page) } else { list(place) }
             }
         }
     }
@@ -210,12 +223,12 @@ struct RootView: View {
     }
 
     @ViewBuilder
-    private func list(_ place: Place) -> some View {
+    private func list(_ place: Place, wide: Bool = false) -> some View {
         switch place {
         case .radar: EmptyView()
         case .trips: TripsPlace()
-        case .kids: KidsPlace()
-        case .holidays: HolidaysPlace()
+        case .kids: KidsPlace(wide: wide)
+        case .holidays: HolidaysPlace(part: wide ? .dial : .all)
         case .setup: SetupPlace()
         }
     }
@@ -224,7 +237,7 @@ struct RootView: View {
     private func thing(_ opened: Opened) -> some View {
         switch opened {
         case .trip(let id): TripOpen(id: id)
-        case .kid(let id): KidOpen(id: id)
+        case .kid(let id): KidEditor(id: id, inline: false)
         case .holiday(let id): HolidayOpen(id: id)
         }
     }

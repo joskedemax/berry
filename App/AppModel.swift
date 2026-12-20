@@ -19,23 +19,64 @@ final class AppModel: ObservableObject {
 
     init() {
         store = Demo.isOn ? Demo.store : Storage.loadStore()
+        // A country to start from: the one the phone is set to.
+        if store.settings.country.isEmpty { store.settings.country = Locale.current.region?.identifier ?? "" }
     }
 
     var engine: RadarEngine { RadarEngine(store: store, events: events) }
 
+    /// The phone asks about the calendar and about reminders when you say so, in the first run or in Set up:
+    /// never out of nothing at the start.
     func start() async {
         if Demo.isOn { reloadEvents(); return }
         hasCalendarAccess = service.hasAccess
-        if !hasCalendarAccess { hasCalendarAccess = await service.requestAccess() }
-        if store.settings.notificationsEnabled {
+        if store.settings.started, store.settings.notificationsEnabled {
             _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         }
-        if observer == nil {
-            observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
-                Task { @MainActor in self?.reloadEvents() }
+        watch()
+        reloadEvents()
+    }
+
+    private func watch() {
+        guard observer == nil else { return }
+        observer = NotificationCenter.default.addObserver(forName: .EKEventStoreChanged, object: nil, queue: .main) { [weak self] _ in
+            Task { @MainActor in self?.reloadEvents() }
+        }
+    }
+
+    /// The phone was never asked about the calendar: it can still be asked here. After a no, only Settings can.
+    var calendarUnasked: Bool { !Demo.isOn && service.unasked }
+
+    /// The phone asks, once, whether Berry may read the calendar.
+    func allowCalendars() async {
+        if Demo.isOn { hasCalendarAccess = true; calendars = Demo.calendars; return }
+        if !service.hasAccess { _ = await service.requestAccess() }
+        reloadEvents()
+    }
+
+    /// The phone asks, once, whether Berry may remind you.
+    func allowReminders() async {
+        store.settings.notificationsEnabled = true
+        if Demo.isOn { return }
+        _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
+    }
+
+    /// The first run is over. What was not asked about reminders stays off until you turn it on.
+    func begin() {
+        store.settings.started = true
+        guard !Demo.isOn, !store.settings.answered.contains("remind") else { return }
+        Task {
+            // Only where the phone was never asked: reminders that were allowed before stay as they are.
+            if await UNUserNotificationCenter.current().notificationSettings().authorizationStatus == .notDetermined {
+                store.settings.notificationsEnabled = false
             }
         }
-        reloadEvents()
+    }
+
+    /// The questions of the first run, once more. What was picked stays until it is picked again.
+    func startAgain() {
+        store.settings.answered = []
+        store.settings.started = false
     }
 
     func reloadEvents() {
@@ -58,7 +99,8 @@ final class AppModel: ObservableObject {
         let today = Calendar.current.startOfDay(for: Date())
         if store.schoolDates.contains(where: { $0.end < today }) { store.schoolDates.removeAll { $0.end < today } }
         guard store.settings.schoolHolidays else { return }
-        let ruled = SchoolYear.flanders(around: Date())
+        // What can be worked out without asking anybody stands until the web answers. That is Flanders only.
+        let ruled = SchoolYear.ruled(country: store.settings.country, place: store.settings.schoolRegion, around: Date())
         if store.schoolSource != "web" || !store.schoolBreaks.contains(where: { $0.end >= today }) {
             if store.schoolBreaks != ruled || store.schoolSource != "rules" {
                 store.schoolBreaks = ruled
@@ -68,19 +110,39 @@ final class AppModel: ObservableObject {
         searchSchool()
     }
 
+    /// The school holidays count for another place from now on. What was known of the old one is let go.
+    func pickSchool(country: String, region: String, name: String) {
+        store.settings.country = country
+        store.settings.schoolRegion = region
+        store.settings.schoolPlace = name
+        store.settings.schoolHolidays = true
+        store.schoolBreaks = []
+        store.schoolSource = ""
+        store.schoolChecked = nil
+        schoolAsked = false
+        lastSearch = nil
+        refreshSchool()
+    }
+
     /// Looks the school holidays up on the web: once a month, and again within the hour when nobody answered.
-    /// Until it answers, and whenever it does not, the rules stand.
+    /// Until it answers, and whenever it does not, the rules stand. Without a place picked there is nothing to ask.
     private var searching = false
     private var lastSearch: Date?
+    @Published private(set) var schoolAsked = false
     private func searchSchool() {
-        guard !searching, store.settings.schoolHolidays else { return }
+        let country = store.settings.country, place = store.settings.schoolRegion
+        guard !searching, store.settings.schoolHolidays, !store.settings.schoolPlace.isEmpty, !country.isEmpty else { return }
         if store.schoolSource == "web", let checked = store.schoolChecked, Date().timeIntervalSince(checked) < 30 * 86400 { return }
         if let lastSearch, Date().timeIntervalSince(lastSearch) < 3600 { return }
         searching = true
         lastSearch = Date()
         Task {
-            defer { searching = false }
-            guard let found = await SchoolSearch.flanders() else { return }
+            let found = await SchoolSearch.breaks(country: country, place: place)
+            searching = false
+            // Another place was picked while it looked: that one is asked now.
+            guard store.settings.country == country, store.settings.schoolRegion == place else { lastSearch = nil; return searchSchool() }
+            schoolAsked = true
+            guard let found else { return }
             store.schoolBreaks = found
             store.schoolSource = "web"
             store.schoolChecked = Date()
@@ -107,7 +169,7 @@ final class AppModel: ObservableObject {
         guard !thinking, store.thinking.guesses, Thinker.state == .ready else { return }
         let engine = engine, asked = Array(engine.unthought.prefix(6))
         guard !asked.isEmpty else { return }
-        let kids = Array(Set(store.kidItems.map(\.child).filter { !$0.isEmpty })).sorted()
+        let kids = store.kids.sorted()
         thinking = true
         Task {
             for event in asked {

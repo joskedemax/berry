@@ -28,7 +28,9 @@ targets:
         CFBundleDisplayName: Berry
         NSCalendarsFullAccessUsageDescription: Berry reads your work and family calendars to spot trips that clash with family plans.
         UILaunchScreen: {}
-        UIAppFonts: [BricolageGrotesque.ttf, DMMono-Regular.ttf]
+        CADisableMinimumFrameDurationOnPhone: true
+        ITSAppUsesNonExemptEncryption: false
+        UIAppFonts: [BricolageGrotesque.ttf, DMMono-Regular.ttf, DMMono-Medium.ttf]
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait, UIInterfaceOrientationLandscapeLeft, UIInterfaceOrientationLandscapeRight, UIInterfaceOrientationPortraitUpsideDown]
     entitlements:
       path: App/FamilyRadar.entitlements

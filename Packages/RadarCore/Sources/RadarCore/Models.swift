@@ -61,6 +61,25 @@ public struct KidItem: Codable, Hashable, Identifiable, Sendable {
 
     public var label: String { child.isEmpty ? title : title.isEmpty ? child : "\(child): \(title)" }
 
+    /// The children it is for: "Sam & Noor" is for both, no name is for all of them.
+    public var names: [String] { KidItem.names(in: child) }
+    public func isFor(_ name: String) -> Bool { names.isEmpty || names.contains { KidItem.same($0, name) } }
+
+    public static func same(_ a: String, _ b: String) -> Bool {
+        a.trimmingCharacters(in: .whitespaces).caseInsensitiveCompare(b.trimmingCharacters(in: .whitespaces)) == .orderedSame
+    }
+    /// The names in what was written, each once, in the order they stand.
+    public static func names(in text: String) -> [String] {
+        let plain = text.replacingOccurrences(of: " and ", with: "&", options: .caseInsensitive).replacingOccurrences(of: " en ", with: "&", options: .caseInsensitive)
+        return only(plain.split(whereSeparator: { "&+,".contains($0) }).map(String.init))
+    }
+    public static func only(_ names: [String]) -> [String] {
+        var all: [String] = []
+        for name in names.map({ $0.trimmingCharacters(in: .whitespaces) }) where !name.isEmpty && !all.contains(where: { same($0, name) }) { all.append(name) }
+        return all
+    }
+    public static func join(_ names: [String]) -> String { only(names).joined(separator: " & ") }
+
     /// Minutes after midnight.
     public var starts: Int { hour * 60 + minute }
     /// Minutes after midnight, when an end is set and it lies after the start.
@@ -121,6 +140,22 @@ public struct SchoolBreak: Codable, Hashable, Identifiable, Sendable {
     }
 }
 
+/// A place with school holidays of its own: a region, or a kind of school there.
+public struct SchoolPlace: Hashable, Identifiable, Sendable {
+    /// "region|kind" as OpenHolidays names them, either of them empty.
+    public var code: String
+    public var name: String
+    /// What it is part of, or the kind of school.
+    public var note: String
+    public var id: String { code }
+
+    public init(code: String, name: String, note: String = "") {
+        self.code = code
+        self.name = name
+        self.note = note
+    }
+}
+
 /// One date from the school's own calendar: a day off, a school trip, a show.
 public struct SchoolDate: Codable, Hashable, Identifiable, Sendable {
     public var id: String
@@ -174,19 +209,39 @@ public struct Settled: Codable, Hashable, Sendable {
 }
 
 public struct Settings: Codable, Hashable, Sendable {
-    public var partnerName: String = "Alex"
-    /// Their WhatsApp number, so a draft opens in the chat with them. Empty: WhatsApp asks which chat.
+    public var partnerName: String = ""
+    /// Their number, so a draft opens in the chat with them. Empty: the other app asks which chat.
     public var partnerPhone: String = ""
+    /// The assistant a question goes to, and the app a few words for your partner open in: ids of `Reach`.
+    public var assistant: String = "claude"
+    public var messenger: String = "whatsapp"
+    /// Where you live, as a country code ("BE").
+    public var country: String = ""
+    /// Whose school holidays count there: a region and a kind of school of OpenHolidays, as "region|kind",
+    /// and the name that goes by. No name: not picked yet.
+    public var schoolRegion: String = ""
+    public var schoolPlace: String = ""
     public var workCalendarIDs: Set<String> = []
     public var familyCalendarIDs: Set<String> = []
     public var tripKeywords: [String] = ["trip", "travel", "flight", "hotel", "offsite", "conference", "reis", "vlucht", "beurs"]
     /// A trip closer than this that the partner has not heard about is urgent.
     public var tellLeadDays: Int = 21
     public var notificationsEnabled: Bool = true
-    /// Whether the app knows the school holidays of Flanders by itself.
+    /// Whether the app knows the school holidays of where you live by itself.
     public var schoolHolidays: Bool = true
+    /// The first run is over: the string is yours. Until then it holds a few questions, and these were answered.
+    public var started: Bool = false
+    public var answered: [String] = []
+    /// You plan alone: nobody to tell, nobody to write to.
+    public var alone: Bool = false
 
     public init() {}
+
+    /// Alone, and no name was written since.
+    public var solo: Bool { alone && partnerName.trimmingCharacters(in: .whitespaces).isEmpty }
+
+    /// The school holidays of Flanders: all the app knew before it asked where you live.
+    public static let flanders = (country: "BE", region: "|BE-NL", place: "Flanders")
 
     /// What was saved before a setting existed still opens: the setting starts at its usual value.
     public init(from decoder: Decoder) throws {
@@ -199,6 +254,17 @@ public struct Settings: Codable, Hashable, Sendable {
         tellLeadDays = try c.decodeIfPresent(Int.self, forKey: .tellLeadDays) ?? usual.tellLeadDays
         notificationsEnabled = try c.decodeIfPresent(Bool.self, forKey: .notificationsEnabled) ?? true
         schoolHolidays = try c.decodeIfPresent(Bool.self, forKey: .schoolHolidays) ?? true
+        assistant = try c.decodeIfPresent(String.self, forKey: .assistant) ?? usual.assistant
+        messenger = try c.decodeIfPresent(String.self, forKey: .messenger) ?? usual.messenger
+        // Saved before the app asked where you live: then it was Flanders.
+        let before = !c.contains(.country)
+        country = try c.decodeIfPresent(String.self, forKey: .country) ?? Settings.flanders.country
+        schoolRegion = try c.decodeIfPresent(String.self, forKey: .schoolRegion) ?? (before ? Settings.flanders.region : "")
+        schoolPlace = try c.decodeIfPresent(String.self, forKey: .schoolPlace) ?? (before ? Settings.flanders.place : "")
+        // Saved before there was a first run: then it was long over.
+        started = try c.decodeIfPresent(Bool.self, forKey: .started) ?? true
+        answered = try c.decodeIfPresent([String].self, forKey: .answered) ?? []
+        alone = try c.decodeIfPresent(Bool.self, forKey: .alone) ?? false
     }
 }
 
@@ -206,6 +272,8 @@ public struct Settings: Codable, Hashable, Sendable {
 public struct Store: Codable, Hashable, Sendable {
     public var settings = Settings()
     public var kidItems: [KidItem] = []
+    /// The children you added yourself, in that order. A child can be there before anything of theirs is.
+    public var children: [String] = []
     public var holidays: [Holiday] = []
     public var tripStates: [String: TripState] = [:]
     public var thinking = Thinking()
@@ -220,6 +288,34 @@ public struct Store: Codable, Hashable, Sendable {
     public var settled: [String: Settled] = [:]
 
     public init() {}
+
+    /// Every child: the ones you added, then anyone a weekly thing names.
+    public var kids: [String] { KidItem.only(children + kidItems.flatMap(\.names)) }
+
+    /// The week of one child, Monday first: what names them, and what names nobody.
+    public func week(of child: String) -> [KidItem] {
+        kidItems.filter { $0.isFor(child) }.sorted { (($0.weekday + 5) % 7, $0.starts) < (($1.weekday + 5) % 7, $1.starts) }
+    }
+
+    public mutating func addChild(_ name: String) { children = KidItem.only(kids + [name]) }
+
+    /// A new name for a child, in the list and in everything that is theirs.
+    public mutating func renameChild(_ old: String, to new: String) {
+        guard !new.trimmingCharacters(in: .whitespaces).isEmpty else { return }
+        children = KidItem.only(kids.map { KidItem.same($0, old) ? new : $0 })
+        for k in kidItems.indices where kidItems[k].names.contains(where: { KidItem.same($0, old) }) {
+            kidItems[k].child = KidItem.join(kidItems[k].names.map { KidItem.same($0, old) ? new : $0 })
+        }
+    }
+
+    /// Takes a child away, with what was theirs alone. What they shared stays with the others.
+    public mutating func removeChild(_ name: String) {
+        children = kids.filter { !KidItem.same($0, name) }
+        kidItems.removeAll { $0.names.count == 1 && KidItem.same($0.names[0], name) }
+        for k in kidItems.indices where kidItems[k].names.contains(where: { KidItem.same($0, name) }) {
+            kidItems[k].child = KidItem.join(kidItems[k].names.filter { !KidItem.same($0, name) })
+        }
+    }
 
     /// Takes care of something on the radar (done), finds it not needed (skip), or hangs it back (neither).
     public mutating func settle(_ id: String, _ act: BerryAct, done: Bool, skip: Bool, on day: Date = Date()) {
@@ -240,6 +336,7 @@ public struct Store: Codable, Hashable, Sendable {
         let c = try decoder.container(keyedBy: CodingKeys.self)
         settings = try c.decodeIfPresent(Settings.self, forKey: .settings) ?? Settings()
         kidItems = try c.decodeIfPresent([KidItem].self, forKey: .kidItems) ?? []
+        children = try c.decodeIfPresent([String].self, forKey: .children) ?? []
         holidays = try c.decodeIfPresent([Holiday].self, forKey: .holidays) ?? []
         tripStates = try c.decodeIfPresent([String: TripState].self, forKey: .tripStates) ?? [:]
         thinking = try c.decodeIfPresent(Thinking.self, forKey: .thinking) ?? Thinking()

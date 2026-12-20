@@ -11,8 +11,30 @@ enum Demo {
         return Calendar.current.date(byAdding: .hour, value: offset * 24 + hour, to: start) ?? start
     }
 
+    /// `-first YES` shows the first run: nothing is set up, and the string holds the questions.
+    static let first = UserDefaults.standard.bool(forKey: "first")
+
+    /// The calendars a phone might have, for the first run.
+    static let calendars = [
+        CalendarInfo(id: "work", title: "Work", source: "Example"),
+        CalendarInfo(id: "family", title: "Family", source: "Example"),
+        CalendarInfo(id: "birthdays", title: "Birthdays", source: "Example"),
+    ]
+
     static var store: Store {
         var store = Store()
+        if first {
+            // `-answered 3` starts with the first three questions answered.
+            store.settings.answered = Array(["calendar", "partner", "writes", "asks", "school", "remind"].prefix(UserDefaults.standard.integer(forKey: "answered")))
+            if store.settings.answered.contains("partner") { store.settings.partnerName = "Alex" }
+            return store
+        }
+        store.settings.started = true
+        store.settings.partnerName = "Alex"
+        (store.settings.country, store.settings.schoolRegion, store.settings.schoolPlace) = Settings.flanders
+        // `-asks chatgpt -writes messages` for a look at another assistant and another messaging app.
+        store.settings.assistant = UserDefaults.standard.string(forKey: "asks") ?? "claude"
+        store.settings.messenger = UserDefaults.standard.string(forKey: "writes") ?? "whatsapp"
         store.settings.workCalendarIDs = ["work"]
         store.settings.familyCalendarIDs = ["family"]
         let weekday = Calendar.current.component(.weekday, from: Date())

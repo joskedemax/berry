@@ -450,13 +450,13 @@ struct JosList: View {
                              } else { go(Int(josClamp(sim.raw.rounded(), 0, Double(n - 1)))) }
                          }))
         .sensoryFeedback(.selection, trigger: at)
-        .accessibilityRepresentation {
-            VStack {
-                ForEach(Array(items.enumerated()), id: \.element.id) { k, item in
-                    Button([item.text, item.note].filter { !$0.isEmpty }.joined(separator: ", ")) { go(k); onOpen(k) }
-                }
+        .overlay {
+            GeometryReader { geo in
+                JosParts(name: name, parts: items.enumerated().map { k, item in
+                    JosPart(id: item.id, says: [item.text, item.note].filter { !$0.isEmpty }.joined(separator: ", "),
+                            frame: CGRect(x: 0, y: 8 + Double(k) * row, width: geo.size.width, height: row), on: k == at, act: { go(k); onOpen(k) })
+                })
             }
-            .accessibilityLabel(name)
         }
     }
 
@@ -548,14 +548,13 @@ struct JosTicks: View {
             tick(items[Int(josClamp(((point.y - 8) / row).rounded(.down), 0, Double(n - 1)))])
         }))
         .sensoryFeedback(.selection, trigger: items.filter(\.done).count)
-        .accessibilityRepresentation {
-            VStack {
-                ForEach(items) { item in
-                    Toggle([item.text, item.note].filter { !$0.isEmpty }.joined(separator: ", "),
-                           isOn: Binding(get: { item.done }, set: { _ in tick(item) }))
-                }
+        .overlay {
+            GeometryReader { geo in
+                JosParts(name: name, parts: items.enumerated().map { k, item in
+                    JosPart(id: item.id, says: [item.text, item.note].filter { !$0.isEmpty }.joined(separator: ", "), value: item.done ? "Ticked" : "Not ticked",
+                            frame: CGRect(x: 0, y: 8 + Double(k) * row, width: geo.size.width, height: row), on: item.done, act: { tick(item) })
+                })
             }
-            .accessibilityLabel(name)
         }
     }
 
@@ -729,6 +728,92 @@ struct JosWrong: View {
     }
 }
 
+// MARK: Words you pick from: a ball before the one that holds, a speck before the others
+
+struct JosWord: View {
+    var text: String
+    var on = false
+    /// What it is called out loud, when the word itself is cut short.
+    var says = ""
+    var action: () -> Void
+    @EnvironmentObject private var sky: Sky
+
+    init(_ text: String, on: Bool = false, says: String = "", action: @escaping () -> Void) {
+        self.text = text
+        self.on = on
+        self.says = says
+        self.action = action
+    }
+
+    var body: some View {
+        let pal = Pal(sky)
+        Button(action: action) {
+            HStack(spacing: 8) {
+                Circle().fill(on ? pal.ink : pal.muted).frame(width: 9, height: 9).scaleEffect(on ? 1 : 0.45)
+                Text.fact(text).foregroundStyle(on ? pal.ink : pal.muted)
+            }
+            .frame(minHeight: 40)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.interpolatingSpring(stiffness: 220, damping: 13), value: on)
+        .accessibilityLabel(says.isEmpty ? text : says)
+        .accessibilityAddTraits(on ? .isSelected : [])
+    }
+}
+
+struct JosWords: View {
+    var name: String
+    var options: [String]
+    var says: [String] = []
+    var on: Set<Int>
+    var spacing = 16.0
+    var pick: (Int) -> Void
+    @EnvironmentObject private var sky: Sky
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            if !name.isEmpty { Text.fact(name).foregroundStyle(Pal(sky).muted).padding(.top, Jos.s3).padding(.bottom, -6) }
+            JosFlow(spacing: spacing) {
+                ForEach(options.indices, id: \.self) { k in
+                    JosWord(options[k], on: on.contains(k), says: k < says.count ? says[k] : "") { pick(k) }
+                }
+            }
+        }
+        .sensoryFeedback(.selection, trigger: on)
+        .accessibilityElement(children: .contain)
+        .accessibilityLabel(name)
+    }
+}
+
+/// One after the other, and on to the next line when the line is full.
+struct JosFlow: Layout {
+    var spacing = 16.0
+
+    func sizeThatFits(proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) -> CGSize {
+        lay(subviews, proposal.width ?? .infinity).size
+    }
+
+    func placeSubviews(in bounds: CGRect, proposal: ProposedViewSize, subviews: Subviews, cache: inout ()) {
+        for (k, point) in lay(subviews, bounds.width).points.enumerated() {
+            subviews[k].place(at: CGPoint(x: bounds.minX + point.x, y: bounds.minY + point.y), proposal: .unspecified)
+        }
+    }
+
+    private func lay(_ subviews: Subviews, _ width: Double) -> (points: [CGPoint], size: CGSize) {
+        var points: [CGPoint] = [], x = 0.0, y = 0.0, tall = 0.0, wide = 0.0
+        for view in subviews {
+            let size = view.sizeThatFits(.unspecified)
+            if x > 0, x + size.width > width { x = 0; y += tall; tall = 0 }
+            points.append(CGPoint(x: x, y: y))
+            x += size.width + spacing
+            tall = max(tall, size.height)
+            wide = max(wide, x - spacing)
+        }
+        return (points, CGSize(width: wide, height: y + tall))
+    }
+}
+
 // MARK: Write: big letters, the sun is the full stop
 
 struct JosWrite: View {
@@ -736,6 +821,9 @@ struct JosWrite: View {
     @Binding var text: String
     var size: CGFloat = 44
     var hue = 2.0
+    /// It was just put there: ready to write in.
+    var fresh = false
+    var onDone: (() -> Void)?
     @EnvironmentObject private var sky: Sky
     @FocusState private var focus: Bool
 
@@ -752,6 +840,7 @@ struct JosWrite: View {
                     .tint(sky.lit ? Jos.nightInk : Jos.ink)
                     .focused($focus)
                     .submitLabel(.done)
+                    .onSubmit { onDone?() }
                     .autocorrectionDisabled()
                     .accessibilityLabel(name)
                 Circle().fill(sky.lit ? Jos.sun : Jos.dot)
@@ -764,7 +853,8 @@ struct JosWrite: View {
             .frame(height: geo.size.height)
         }
         .frame(height: size > 40 ? 120 : 96)
-        .onChange(of: focus) { _, on in if on { sky.touch(hue); sky.rest(1.6) } }
+        .onChange(of: focus) { _, on in if on, !fresh { sky.touch(hue); sky.rest(1.6) } }
+        .onAppear { if fresh { DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { focus = true } } }
     }
 
     private var shown: String { text.isEmpty ? name : text }

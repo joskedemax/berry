@@ -64,26 +64,128 @@ public enum SchoolYear {
         return out
     }
 
-    /// What a public list of holidays answered, as school holidays. Nothing, when it does not look like a list of them.
-    public static func found(in data: Data, calendar: Calendar = .current) -> [SchoolBreak]? {
-        struct Found: Decodable {
-            struct Name: Decodable { var text: String }
-            var startDate: String
-            var endDate: String
-            var name: [Name]
+    // MARK: The school holidays of anywhere else, as a public list of holidays answers them
+
+    /// A name in every language the list has it in.
+    private struct Name: Decodable {
+        var language: String?
+        var text: String
+    }
+
+    /// The name in the first of the languages it has, else in English, else as it comes.
+    private static func pick(_ names: [Name], _ languages: [String]) -> String {
+        for wanted in languages + ["EN"] {
+            if let hit = names.first(where: { $0.language?.uppercased() == wanted.uppercased() && !$0.text.isEmpty }) { return hit.text }
         }
+        return names.first { !$0.text.isEmpty }?.text ?? ""
+    }
+
+    private struct Found: Decodable {
+        struct Part: Decodable { var code: String }
+        var startDate: String
+        var endDate: String
+        var name: [Name]
+        var nationwide: Bool?
+        var subdivisions: [Part]?
+        var groups: [Part]?
+
+        var regions: [String] { (subdivisions ?? []).map(\.code) }
+        var kinds: [String] { (groups ?? []).map(\.code) }
+
+        /// Whether it counts for a place: "region|kind", either of them empty. No place at all: everything counts.
+        func counts(for place: String) -> Bool {
+            let parts = place.split(separator: "|", maxSplits: 1, omittingEmptySubsequences: false).map(String.init)
+            let region = parts.first ?? "", kind = parts.count > 1 ? parts[1] : ""
+            if nationwide == true || (region.isEmpty && kind.isEmpty) { return true }
+            // A kind of school of the whole country: the French community, the north.
+            if region.isEmpty { return kinds.contains(kind) }
+            // What holds for a region holds for every part of it.
+            guard regions.contains(where: { $0 == region || region.hasPrefix($0 + "-") }) else { return false }
+            return kinds.isEmpty || kind.isEmpty || kinds.contains(kind)
+        }
+    }
+
+    /// What a public list of holidays answered, as the school holidays of one place. Nothing, when it does not
+    /// look like a list of them or has none for that place.
+    public static func found(in data: Data, for place: String = "", languages: [String] = [], calendar: Calendar = .current) -> [SchoolBreak]? {
         guard let list = try? JSONDecoder().decode([Found].self, from: data) else { return nil }
         func day(_ text: String) -> Date? {
             let parts = text.prefix(10).split(separator: "-").compactMap { Int($0) }
             return parts.count == 3 ? calendar.date(from: DateComponents(year: parts[0], month: parts[1], day: parts[2])) : nil
         }
-        let breaks = list.compactMap { one -> SchoolBreak? in
-            guard let start = day(one.startDate), let end = day(one.endDate), let name = one.name.first?.text, !name.isEmpty,
-                  end >= start, end.timeIntervalSince(start) < 80 * 86400 else { return nil }
-            return SchoolBreak(name: name, start: start, end: end)
+        var breaks: [SchoolBreak] = []
+        for one in list where one.counts(for: place) {
+            let name = pick(one.name, languages)
+            // A summer holiday is over three months long in some countries. Longer than four is a mistake in the list.
+            guard let start = day(one.startDate), let end = day(one.endDate), !name.isEmpty, end >= start, end.timeIntervalSince(start) < 125 * 86400 else { continue }
+            // The same holiday with other days, for older or younger children: the days they all have off count.
+            // A school run that is shown and does not happen does less harm than one that is left out.
+            if let k = breaks.firstIndex(where: { $0.name == name && $0.start <= end && start <= $0.end }) {
+                breaks[k] = SchoolBreak(name: name, start: max(breaks[k].start, start), end: min(breaks[k].end, end))
+            } else {
+                breaks.append(SchoolBreak(name: name, start: start, end: end))
+            }
         }
-        // A year has five of them. Fewer than three is not an answer to trust.
-        return breaks.count >= 3 ? breaks.sorted { $0.start < $1.start } : nil
+        return breaks.isEmpty ? nil : breaks.sorted { $0.start < $1.start }
+    }
+
+    /// The countries the list has school holidays to come for, as it stood in December 2026. Others have none there yet.
+    public static let countries = ["AD", "AT", "BE", "CH", "CZ", "DE", "EE", "FR", "LI", "LT", "LU", "NL", "PL", "PT", "SK", "ZA"]
+
+    /// The places of a country that have school holidays of their own: its regions, or the kinds of school it
+    /// has, read from what the list answers for its holidays, its regions and its kinds of school.
+    /// None: one calendar for the whole country. Nothing: it does not look like an answer.
+    public static func places(holidays: Data, regions: Data, kinds: Data, languages: [String] = []) -> [SchoolPlace]? {
+        struct Region: Decodable {
+            var code: String
+            var name: [Name]
+            var children: [Region]?
+        }
+        struct Kind: Decodable {
+            var code: String
+            var name: [Name]
+        }
+        let decoder = JSONDecoder()
+        guard let list = try? decoder.decode([Found].self, from: holidays) else { return nil }
+        var names: [String: String] = [:], parent: [String: String] = [:]
+        func walk(_ region: Region, _ above: String?) {
+            names[region.code] = pick(region.name, languages)
+            parent[region.code] = above
+            for child in region.children ?? [] { walk(child, region.code) }
+        }
+        for region in (try? decoder.decode([Region].self, from: regions)) ?? [] { walk(region, nil) }
+        var kindNames: [String: String] = [:]
+        for kind in (try? decoder.decode([Kind].self, from: kinds)) ?? [] { kindNames[kind.code] = pick(kind.name, languages) }
+
+        // Kinds of school that are of no region split the whole country: the communities of Belgium, the Dutch regions.
+        var whole: [String] = []
+        for kind in list.flatMap(\.kinds) where !whole.contains(kind) && !names.keys.contains(where: { kind.hasPrefix($0 + "-") }) { whole.append(kind) }
+        if !whole.isEmpty {
+            return whole.map { SchoolPlace(code: "|" + $0, name: kindNames[$0] ?? $0) }.sorted { $0.name < $1.name }
+        }
+        // Otherwise every region the holidays name, with the kinds of school that have their own there.
+        var units: [String: Set<String>] = [:]
+        for one in list where one.nationwide != true {
+            for region in one.regions { units[region, default: []].formUnion(one.kinds.isEmpty ? [""] : one.kinds) }
+        }
+        var out: [SchoolPlace] = []
+        for (region, kinds) in units {
+            // A region with parts that are named apart is picked by its parts.
+            if units.keys.contains(where: { $0.hasPrefix(region + "-") }) { continue }
+            let name = names[region] ?? region, above = parent[region].flatMap { names[$0] } ?? ""
+            let own = kinds.subtracting([""])
+            if own.isEmpty {
+                out.append(SchoolPlace(code: region + "|", name: name, note: above))
+            } else {
+                for kind in own { out.append(SchoolPlace(code: region + "|" + kind, name: name, note: kindNames[kind] ?? above)) }
+            }
+        }
+        return out.sorted { ($0.name, $0.note) < ($1.name, $1.note) }
+    }
+
+    /// What the app can work out by itself for a place, without asking anybody: Flanders, and nowhere else.
+    public static func ruled(country: String, place: String, around now: Date, calendar: Calendar = .current) -> [SchoolBreak] {
+        country == Settings.flanders.country && place == Settings.flanders.region ? flanders(around: now, calendar: calendar) : []
     }
 
     /// The year in which the school year of a day started.

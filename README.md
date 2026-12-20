@@ -16,15 +16,22 @@ It covers three things:
   you decide to stay home.
 
 Every little thing that still needs arranging hangs as a berry on the day to do
-it. A tap on the ball says it is done. A tap on its words opens it:
+it. A tap on the ball says it is done. A tap on its words opens it as a dial
+with a cord: turn to choose, pull to do it.
 
-- **Ask Claude** opens the Claude app with a question about that one thing,
-  written and ready. You send it yourself.
-- **Write to your partner** opens WhatsApp with a draft about a trip or a clash.
-  You send it yourself. Berry cannot read WhatsApp.
+- **Ask Claude** opens the assistant with a question about that one thing,
+  written and ready. You send it yourself. Claude is the first choice; ChatGPT,
+  Gemini, Copilot, Perplexity, Grok and Le Chat can be picked instead.
+- **Write to your partner** opens the messaging app with a draft about a trip or
+  a clash. You send it yourself. WhatsApp, Messages or Telegram; Berry cannot
+  read any of them.
 - **Done** and **Not needed** settle it.
 
 On a full day the string shows what fits, and one word opens the rest as a list.
+
+The kids' week is kept per child. The coming year is a ring you turn, with the
+school holidays of the country and place you pick on it, looked up at
+openholidaysapi.org.
 
 ## Build it
 
@@ -62,18 +69,21 @@ To look around first without your calendars, start the app with the launch
 argument `-demo` (Product, Scheme, Edit Scheme, Run, Arguments). It shows an
 example family, and nothing of it is saved. This works in the simulator too.
 
-Berry was made for one family in Flanders: the school holidays are the Flemish
-ones, and the rules read event titles in Dutch and English.
+Berry began with one family in Flanders, so the rules read event titles in
+Dutch and English.
 
 ## First use
 
-1. **Settings**: tick your work calendars and your family calendars. Give your
-   partner's name, and their WhatsApp number if a draft should open in their chat.
-2. **Kids**: add the weekly fixtures and set who does each one.
-3. **Holidays**: add the school holidays for the coming year. Long all-day events
-   from the family calendar are offered as suggestions.
+1. **The first questions.** The first time Berry opens, the string holds six
+   questions: your calendars, who you plan with, how you write to them, where
+   questions go, the school holidays of where you live, and reminders. Each one
+   can be changed later under **Set up**.
+2. **Kids**: add each child, then their hobbies, with when each ends and who
+   brings and picks up.
+3. **Holidays**: the school holidays are on the ring already. Turn to one and make
+   it a plan, or add a holiday of your own on an empty stretch.
 4. **Trips**: check that the detected trips are right. Mark day trips by hand, or
-   add a word to the trip keywords in Settings.
+   add a word to the trip words under Set up.
 5. Add the **Berry** widget to the Home Screen or Lock Screen.
 
 ## How it is put together
@@ -84,12 +94,17 @@ ones, and the rules read event titles in Dutch and English.
 | `App` | The SwiftUI app. Reads calendars through EventKit and never writes to them. |
 | `Widget` | The WidgetKit extension. Reads a two-week snapshot the app saves in the shared app group. |
 
-Run the logic tests with `swift test` inside `Packages/RadarCore`.
+Run the logic tests with `swift test` inside `Packages/RadarCore`. Everything
+else is checked with `tools/test.sh`: the logic, every flow of the app on a
+phone held tall and on an open folding phone, and the touch tests. What each
+part covers, and what no test sees, is in [docs/testing.md](docs/testing.md).
 
 Reminders and the widget are refreshed whenever the app is opened or the
-calendar changes while it is open. Everything stays on the phone, except what
-you send yourself: a question to Claude or a draft in WhatsApp leaves only when
-you tap it and then send it there.
+calendar changes while it is open. Everything stays on the phone, except two
+things: the look-up of school holidays, which sends a country and a stretch of
+time and nothing about you, and what you send yourself. A question to an
+assistant or a draft in a messaging app leaves only when you pull the cord and
+then send it there.
 
 ## License
 

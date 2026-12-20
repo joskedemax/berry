@@ -85,18 +85,22 @@ public enum Reach {
         public var kind: String
         public var today: Date
         public var partner: String
+        /// The country you live in, by its English name. Rules and papers differ from one to the next.
+        public var country: String
         public var kids: [String]
         /// What is planned in the days ahead, one line each.
         public var planned: [String]
         /// What else still needs you, one line each.
         public var open: [String]
 
-        public init(what: String, about: String, kind: String, today: Date, partner: String = "", kids: [String] = [], planned: [String] = [], open: [String] = []) {
+        public init(what: String, about: String, kind: String, today: Date, partner: String = "", country: String = "",
+                    kids: [String] = [], planned: [String] = [], open: [String] = []) {
             self.what = what
             self.about = about
             self.kind = kind
             self.today = today
             self.partner = partner
+            self.country = country
             self.kids = kids
             self.planned = planned
             self.open = open
@@ -117,7 +121,7 @@ public enum Reach {
         "school": "Write a short note to school about it.",
         "guests": "Help me plan what to cook, and make a shopping list.",
         "camp": "Help me find and compare summer camps, and tell me when sign-up opens.",
-        "ids": "Tell me how to check and renew ID cards and Kids-IDs in Belgium, and how long it takes.",
+        "ids": "Tell me how to check and renew our ID cards and passports, the kids' too, and how long it takes.",
         "seasons": "Make me a short list of what to check and buy.",
         "feasts": "Help me plan it: presents, food, and what to arrange by when.",
         "partner": "Give me a few ideas that are more than flowers, and help me arrange one.",
@@ -133,6 +137,7 @@ public enum Reach {
         lines.append("What I want: " + (asks[matter.kind] ?? "Help me get this done: break it into steps, and do what you can now."))
         lines.append("")
         var home = "Today is \(today)."
+        if !matter.country.isEmpty { home += " We live in \(matter.country)." }
         if !matter.partner.isEmpty { home += " My partner is \(matter.partner)." }
         if matter.kids.count == 1 { home += " Our kid is \(matter.kids[0])." }
         if matter.kids.count > 1 { home += " Our kids are \(matter.kids.dropLast().joined(separator: ", ")) and \(matter.kids[matter.kids.count - 1])." }
@@ -153,26 +158,122 @@ public enum Reach {
 
     // MARK: The links that carry them
 
-    private static func link(_ base: String, _ key: String, _ value: String) -> URL? {
+    /// A link that ends in the words, written so nothing in them is taken for part of the link.
+    private static func carry(_ front: String, _ value: String) -> URL? {
         var safe = CharacterSet.alphanumerics
         safe.insert(charactersIn: "-._~")
         guard let words = value.addingPercentEncoding(withAllowedCharacters: safe) else { return nil }
-        return URL(string: "\(base)?\(key)=\(words)")
+        return URL(string: front + words)
     }
 
     /// Opens Claude on a new chat with the question in the box. It is not sent.
-    public static func claude(_ question: String) -> URL? { link("https://claude.ai/new", "q", question) }
+    public static func claude(_ question: String) -> URL? { carry("https://claude.ai/new?q=", question) }
+
+    /// An assistant a question can go to.
+    public struct Assistant: Identifiable, Hashable, Sendable {
+        public var id: String
+        public var name: String
+        /// Where it opens. Nowhere: the phone asks which app gets the question.
+        var base: String?
+        /// The start of a link that puts the question in the box without sending it.
+        var filled: String?
+
+        /// It opens by itself.
+        public var opens: Bool { base != nil }
+        /// The question stands in the box when it opens. Otherwise it is copied, and you paste it.
+        public var carries: Bool { filled != nil }
+        /// What the dial calls it, and what pulling the cord does.
+        public var ask: String { opens ? "Ask \(name)" : "Ask an assistant" }
+        public var note: String {
+            carries ? "The question is ready, you send it" : opens ? "The question is copied, you paste it" : "Your phone asks which app"
+        }
+        /// What to open for a question. Nothing: there is no app to open.
+        public func link(_ question: String) -> URL? {
+            if let filled { return Reach.carry(filled, question) }
+            return base.flatMap { URL(string: $0) }
+        }
+    }
+
+    /// The assistants most people use. Only a link that is known to put the question in the box and leave
+    /// the sending to you carries it. The others open on a new chat, with the question copied: some of
+    /// their links send a question at once, and Berry sends nothing by itself.
+    public static let assistants: [Assistant] = [
+        Assistant(id: "claude", name: "Claude", base: "https://claude.ai/new", filled: "https://claude.ai/new?q="),
+        Assistant(id: "chatgpt", name: "ChatGPT", base: "https://chatgpt.com/"),
+        Assistant(id: "gemini", name: "Gemini", base: "https://gemini.google.com/app"),
+        Assistant(id: "copilot", name: "Copilot", base: "https://copilot.microsoft.com/"),
+        Assistant(id: "perplexity", name: "Perplexity", base: "https://www.perplexity.ai/"),
+        Assistant(id: "grok", name: "Grok", base: "https://grok.com/"),
+        Assistant(id: "lechat", name: "Le Chat", base: "https://chat.mistral.ai/chat"),
+        Assistant(id: "other", name: "Another one"),
+    ]
+
+    public static func assistant(_ id: String) -> Assistant { assistants.first { $0.id == id } ?? assistants[0] }
+
+    /// The number countries start with on the phone, for a number written without one.
+    static let dial: [String: String] = [
+        "AD": "376", "AT": "43", "AU": "61", "BE": "32", "BG": "359", "BR": "55", "CA": "1", "CH": "41", "CZ": "420", "DE": "49",
+        "DK": "45", "EE": "372", "ES": "34", "FI": "358", "FR": "33", "GB": "44", "GR": "30", "HR": "385", "HU": "36", "IE": "353",
+        "IN": "91", "IT": "39", "LI": "423", "LT": "370", "LU": "352", "LV": "371", "MC": "377", "MT": "356", "MX": "52", "NL": "31",
+        "NO": "47", "NZ": "64", "PL": "48", "PT": "351", "RO": "40", "RS": "381", "SE": "46", "SI": "386", "SK": "421", "TR": "90",
+        "US": "1", "ZA": "27",
+    ]
+
+    /// What a number of that country starts with, or nothing when Berry does not know the country.
+    public static func home(_ country: String) -> String { dial[country.uppercased()] ?? "" }
 
     /// A number the way WhatsApp wants it: digits only, with the country in front. One that starts
     /// with a single 0 is taken to be from `home`. Nothing usable gives an empty string.
-    public static func number(_ written: String, home: String = "32") -> String {
+    public static func number(_ written: String, home: String = "") -> String {
         var digits = written.filter { $0.isASCII && $0.isNumber }
-        if digits.hasPrefix("00") { digits.removeFirst(2) } else if digits.hasPrefix("0") { digits = home + digits.dropFirst() }
+        if digits.hasPrefix("00") {
+            digits.removeFirst(2)
+        } else if digits.hasPrefix("0") {
+            guard !home.isEmpty else { return "" }
+            digits = home + digits.dropFirst()
+        }
         return digits.count >= 8 ? digits : ""
     }
 
     /// Opens WhatsApp with the words ready: in the chat with that number, or with no number on the list of chats to pick one.
-    public static func whatsapp(_ text: String, to written: String = "", home: String = "32") -> URL? {
-        link("https://wa.me/" + number(written, home: home), "text", text)
+    public static func whatsapp(_ text: String, to written: String = "", home: String = "") -> URL? {
+        carry("https://wa.me/" + number(written, home: home) + "?text=", text)
     }
+
+    /// Opens Messages with the words ready, to that number when there is one. Messages takes a number as it is written at home.
+    public static func messages(_ text: String, to written: String = "") -> URL? {
+        let digits = written.filter { $0.isASCII && $0.isNumber }
+        let number = digits.count >= 6 ? (written.trimmingCharacters(in: .whitespaces).hasPrefix("+") ? "+" : "") + digits : ""
+        return carry("sms:\(number)&body=", text)
+    }
+
+    /// Opens Telegram with the words ready, on the list of chats to pick one.
+    public static func telegram(_ text: String) -> URL? { carry("tg://msg?text=", text) }
+
+    /// An app a few words for your partner can open in.
+    public struct Messenger: Identifiable, Hashable, Sendable {
+        public var id: String
+        public var name: String
+        /// What pulling the cord does.
+        public var note: String
+
+        /// What to open for the words. Nothing: the phone asks which app gets them.
+        public func link(_ text: String, to written: String = "", home: String = "") -> URL? {
+            switch id {
+            case "whatsapp": return Reach.whatsapp(text, to: written, home: home)
+            case "messages": return Reach.messages(text, to: written)
+            case "telegram": return Reach.telegram(text)
+            default: return nil
+            }
+        }
+    }
+
+    public static let messengers: [Messenger] = [
+        Messenger(id: "whatsapp", name: "WhatsApp", note: "A draft in WhatsApp, you send it"),
+        Messenger(id: "messages", name: "Messages", note: "A draft in Messages, you send it"),
+        Messenger(id: "telegram", name: "Telegram", note: "A draft in Telegram, you pick the chat"),
+        Messenger(id: "other", name: "Another one", note: "Your phone asks which app"),
+    ]
+
+    public static func messenger(_ id: String) -> Messenger { messengers.first { $0.id == id } ?? messengers[0] }
 }

@@ -305,9 +305,15 @@ struct JosPlaces<Page: View>: View {
                                 menu.pull(value.location, room, from: at)
                             }
                             .onEnded { value in menu.letLoose(value.location, room, from: at) })
-                        .accessibilityRepresentation {
-                            Picker("Place", selection: $at) { ForEach(Array(names.indices), id: \.self) { Text(names[$0]).tag($0) } }
-                        }
+                    // Shut, the sun is the menu. Open, every place is a stop on the string.
+                    JosParts(name: "Places", parts: !menu.isOpen
+                        ? [JosPart(id: "menu", says: "Menu", value: names[min(at, names.count - 1)],
+                                   frame: CGRect(x: room.shut - 28, y: room.rest - 44, width: 48, height: 88),
+                                   act: { menu.low = room.y1; menu.stepOut(from: at) })]
+                        : names.indices.map { k in
+                            JosPart(id: names[k], says: names[k], frame: CGRect(x: room.w - room.r - 49, y: room.y0 + Double(k) * room.gap - 22, width: 44, height: 44),
+                                    on: k == at, act: { menu.go(Double(k)); menu.closeIn(0.6) })
+                        })
                 }
             }
             .coordinateSpace(name: "jos-menu")
