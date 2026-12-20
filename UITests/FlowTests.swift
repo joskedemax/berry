@@ -804,6 +804,26 @@ final class FlowTests: XCTestCase {
         XCTAssertFalse(button("Leave the example").exists)
     }
 
+    /// The gift at the end of Set up. A demo launch has no such line; `-thanks YES` puts three example gifts there.
+    func testThanks() throws {
+        start(["-tab", "4"])
+        wait(1.5)
+        XCTAssertFalse(text(holding: "Thank the maker").exists, "no line unless asked for")
+        XCTAssertFalse(button(holding: "A berry").exists)
+        start(["-tab", "4", "-thanks", "YES"])
+        let gift = button(holding: "A handful")
+        XCTAssertTrue(gift.waitForExistence(timeout: 5), "the gifts stand at the end of Set up")
+        bring(gift)
+        XCTAssertTrue(text(holding: "Thank the maker").exists, "under their name")
+        shot("thanks-1-gifts")
+        press(gift, "the second gift")
+        wait(0.8)
+        shot("thanks-2-given")
+        XCTAssertTrue(text(holding: "Thank you").exists, "the line says thank you")
+        XCTAssertTrue(button(holding: "A handful").isSelected, "and the gift that was given is marked")
+        XCTAssertFalse(button(holding: "A berry").isSelected)
+    }
+
     // MARK: A tool, not a test
 
     /// Writes down what every screen says it holds, and where: /tmp/radar-flows/<tall or open>/tree-<screen>.txt.

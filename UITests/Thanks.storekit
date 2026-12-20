@@ -1,0 +1,55 @@
+{
+  "identifier" : "B3RR7A01",
+  "nonRenewingSubscriptions" : [
+
+  ],
+  "products" : [
+    {
+      "displayPrice" : "1.99",
+      "familyShareable" : false,
+      "internalID" : "B3RR7A11",
+      "localizations" : [
+        { "description" : "A small thank you to the maker of Berry.", "displayName" : "A berry", "locale" : "en_US" },
+        { "description" : "Een klein bedankje voor de maker van Berry.", "displayName" : "Een bes", "locale" : "nl" }
+      ],
+      "productID" : "berry.thanks.small",
+      "referenceName" : "Thanks, a berry",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "4.99",
+      "familyShareable" : false,
+      "internalID" : "B3RR7A12",
+      "localizations" : [
+        { "description" : "A thank you to the maker of Berry.", "displayName" : "A handful", "locale" : "en_US" },
+        { "description" : "Een bedankje voor de maker van Berry.", "displayName" : "Een handvol", "locale" : "nl" }
+      ],
+      "productID" : "berry.thanks.medium",
+      "referenceName" : "Thanks, a handful",
+      "type" : "Consumable"
+    },
+    {
+      "displayPrice" : "9.99",
+      "familyShareable" : false,
+      "internalID" : "B3RR7A13",
+      "localizations" : [
+        { "description" : "A big thank you to the maker of Berry.", "displayName" : "A basket", "locale" : "en_US" },
+        { "description" : "Een groot bedankje voor de maker van Berry.", "displayName" : "Een mandje", "locale" : "nl" }
+      ],
+      "productID" : "berry.thanks.large",
+      "referenceName" : "Thanks, a basket",
+      "type" : "Consumable"
+    }
+  ],
+  "settings" : {
+    "_locale" : "en_US",
+    "_storefront" : "USA"
+  },
+  "subscriptionGroups" : [
+
+  ],
+  "version" : {
+    "major" : 3,
+    "minor" : 0
+  }
+}

@@ -13,6 +13,7 @@ struct FamilyRadarApp: App {
             fflush(stdout)
             exit(0)
         }
+        Thanks.watch()
     }
 
     var body: some Scene {

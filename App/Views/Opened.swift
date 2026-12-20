@@ -409,6 +409,7 @@ struct SetupPlace: View {
     @EnvironmentObject private var model: AppModel
     @EnvironmentObject private var nav: Nav
     @State private var picking = false
+    @StateObject private var thanks = Thanks()
 
     private var keywords: Binding<String> {
         Binding(get: { model.store.settings.tripKeywords.joined(separator: ", ") },
@@ -427,7 +428,10 @@ struct SetupPlace: View {
                 model.lookAround(!model.example)
                 nav.go(.radar)
             }
+            // Berry is free. A gift to its maker, for whoever wants to.
+            ThanksWords(thanks: thanks)
         }
+        .task { await thanks.load() }
     }
 
     private var fields: some View {

@@ -26,6 +26,8 @@ targets:
       path: App/Info.plist
       properties:
         CFBundleDisplayName: Berry
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, nl]
         CFBundleDevelopmentRegion: en
         NSCalendarsFullAccessUsageDescription: Berry reads your work and family calendars to spot trips that clash with family plans.
@@ -53,6 +55,8 @@ targets:
       path: Widget/Info.plist
       properties:
         CFBundleDisplayName: Berry
+        CFBundleShortVersionString: $(MARKETING_VERSION)
+        CFBundleVersion: $(CURRENT_PROJECT_VERSION)
         CFBundleLocalizations: [en, nl]
         CFBundleDevelopmentRegion: en
         NSExtension:

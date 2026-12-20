@@ -82,6 +82,9 @@ event titles in Dutch and English.
 
 It is for the iPhone only, folding ones included.
 
+Berry is free. At the end of Set up it can show a line to thank its maker with a gift (`App/Thanks.swift`).
+That line only shows when the App Store has those gifts for the app, so a build of your own never shows it.
+
 ## First use
 
 1. **The first questions.** The first time Berry opens, the string holds six

@@ -27,6 +27,12 @@ line that is written in is still there and stands above the keyboard. They save 
 
 The touch tests know where things stand on one phone. They are for movement, not for whether a flow works.
 
+Two more are not part of the everyday run. `UITests/HomeScreenTests.swift` puts the widgets on the simulator's Home
+Screen. `UITests/StoreTests.swift` gives a gift with the simulator playing the App Store
+(`UITests/Thanks.storekit`): the three gifts load, one is bought, the line says thank you, and the store counts one
+purchase. Run it by name: `xcodebuild … -only-testing:FamilyRadarUITests/StoreTests test`. The real App Store is
+not in any test.
+
 ## The flows
 
 Each one runs on both layouts, unless it says so.
@@ -58,6 +64,7 @@ Each one runs on both layouts, unless it says so.
 | First run | `testFirstRunAnswered` | Every question with its dial and cord: calendars and which ones, a partner and their name, the apps, school, reminders. Then the day. |
 | | `testFirstRunLater` | Nothing has to be answered. |
 | | `testExampleFamily` | From the first questions into the example family, its day on the string, and out again under Set up. |
+| Set up | `testThanks` | A demo launch has no line for a gift. With three example gifts (`-thanks YES`) the line stands at the end of Set up, and a tap on one says thank you and marks it. |
 
 ## How a test finds something that is drawn
 
