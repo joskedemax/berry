@@ -219,13 +219,13 @@ struct Launcher: View {
             .overlay {
                 let now = choices[min(at, choices.count - 1)].name
                 JosParts(name: "\(what), \(about)", parts: [
-                    JosPart(id: "back", says: "Back to the string", frame: CGRect(x: lay.words.x, y: lay.words.y, width: 44, height: 44), act: close),
-                    JosPart(id: "dial", says: "Turn the dial", value: now, frame: CGRect(x: lay.cx - 30, y: lay.cy - 30, width: 60, height: 60), act: {
+                    JosPart(id: "back", says: tr("Back to the string"), frame: CGRect(x: lay.words.x, y: lay.words.y, width: 44, height: 44), act: close),
+                    JosPart(id: "dial", says: tr("Turn the dial"), value: now, frame: CGRect(x: lay.cx - 30, y: lay.cy - 30, width: 60, height: 60), act: {
                         sim.raw = sim.raw.rounded() + 1
                         sim.turn.target = sim.raw
                         pick(sim.raw)
                     }),
-                    JosPart(id: "cord", says: "Pull the cord", value: now, frame: CGRect(x: lay.cx - 30, y: lay.cy + lay.r + tip + cord - 30, width: 60, height: 60),
+                    JosPart(id: "cord", says: tr("Pull the cord"), value: now, frame: CGRect(x: lay.cx - 30, y: lay.cy + lay.r + tip + cord - 30, width: 60, height: 60),
                             act: { launch(choices[min(at, choices.count - 1)], middle) }),
                 ])
             }

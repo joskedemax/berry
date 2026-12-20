@@ -2,6 +2,7 @@ import AppKit
 // Makes two example school calendars to try the reader on: one with real text, one that is only a picture (a scan).
 // usage: swift tools/schoolpdf.swift <folder>
 let folder = CommandLine.arguments[1]
+try? FileManager.default.createDirectory(atPath: folder, withIntermediateDirectories: true)
 let rows: [(String, String)] = [
     ("ma 01/02/2027", "Instapdag nieuwe kleuters"),
     ("vr 05/02/2027", "Carnaval op school"),

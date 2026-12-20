@@ -56,17 +56,17 @@ struct RadarBook {
 
     init(_ model: AppModel) {
         let calendar = Calendar.current, today = calendar.startOfDay(for: Date())
-        let engine = model.engine, partner = model.store.settings.partnerName.isEmpty ? "your partner" : model.store.settings.partnerName
+        let engine = model.engine, partner = model.store.settings.partnerName.isEmpty ? tr("your partner") : model.store.settings.partnerName
         func date(_ n: Int) -> Date { calendar.date(byAdding: .day, value: n, to: today) ?? today }
         func until(_ d: Date) -> Int { max(0, calendar.dateComponents([.day], from: today, to: calendar.startOfDay(for: d)).day ?? 0) }
         func months(_ d: Date, _ from: Date) -> Int { calendar.dateComponents([.month], from: calendar.dateInterval(of: .month, for: from)?.start ?? from, to: calendar.dateInterval(of: .month, for: d)?.start ?? d).month ?? 0 }
         let month0 = calendar.dateInterval(of: .month, for: date(35))?.start ?? date(35)
         func month(_ n: Int) -> Date { calendar.date(byAdding: .month, value: n, to: month0) ?? month0 }
         let full = Date.FormatStyle().day().month(.wide)
-        func say(_ n: Int) -> String { n < 7 ? "on " + date(n).formatted(.dateTime.weekday(.wide)) : "on " + date(n).formatted(full) }
+        func say(_ n: Int) -> String { n < 7 ? tr("on ") + date(n).formatted(.dateTime.weekday(.wide)) : tr("on ") + date(n).formatted(full) }
         func span(_ a: Date, _ b: Date) -> String {
             let first = calendar.component(.month, from: a) == calendar.component(.month, from: b) ? "\(calendar.component(.day, from: a))" : a.formatted(full)
-            return "\(first) to \(b.formatted(full))"
+            return tr("{1} to {2}", first, b.formatted(full))
         }
         func place(_ at: Int) -> (Int, Int)? {
             if at < 7 { return (0, at) }
@@ -76,16 +76,16 @@ struct RadarBook {
         }
 
         var all: [Horizon] = [
-            Horizon(name: "Days", sky: (0, 1.2), stops: (0..<7).map { i in
-                RadarStop(loud: i == 0 ? "Today" : i == 1 ? "Tomorrow" : date(i).formatted(.dateTime.weekday(.abbreviated).day()),
-                          when: i < 2 ? date(i).formatted(.dateTime.weekday(.wide).day().month(.wide)) : "In \(i) days")
+            Horizon(name: tr("Days"), sky: (0, 1.2), stops: (0..<7).map { i in
+                RadarStop(loud: i == 0 ? tr("Today") : i == 1 ? tr("Tomorrow") : date(i).formatted(.dateTime.weekday(.abbreviated).day()),
+                          when: i < 2 ? date(i).formatted(.dateTime.weekday(.wide).day().month(.wide)) : tr("In {1} days", i))
             }),
-            Horizon(name: "Weeks", sky: (1.4, 2.6), stops: (0..<4).map { i in
-                RadarStop(loud: i == 0 ? "In a week" : "In \(i + 1) weeks", when: span(date(7 * i + 7), date(7 * i + 13)))
+            Horizon(name: tr("Weeks"), sky: (1.4, 2.6), stops: (0..<4).map { i in
+                RadarStop(loud: i == 0 ? tr("In a week") : tr("In {1} weeks", i + 1), when: span(date(7 * i + 7), date(7 * i + 13)))
             }),
-            Horizon(name: "Months", sky: (2.8, 4), stops: (0..<5).map { i in
+            Horizon(name: tr("Months"), sky: (2.8, 4), stops: (0..<5).map { i in
                 let n = months(month(i), today)
-                return RadarStop(loud: month(i).formatted(.dateTime.month(.wide)), when: n <= 1 ? "Next month" : "In \(n) months")
+                return RadarStop(loud: month(i).formatted(.dateTime.month(.wide)), when: n <= 1 ? tr("Next month") : tr("In {1} months", n))
             }),
         ]
 
@@ -99,12 +99,12 @@ struct RadarBook {
         for trip in engine.trips where trip.end > today {
             let days = max(1, calendar.dateComponents([.day], from: trip.start, to: trip.end.addingTimeInterval(-1)).day.map { $0 + 1 } ?? 1)
             planned.append((trip.start, until(trip.start), RadarThing(id: "trip" + trip.id, what: trip.title,
-                about: "\(days == 1 ? "1 day" : "\(days) days"), \(trip.told ? "\(partner) knows" : "not told")", opens: .trip(trip.id))))
+                about: "\(days == 1 ? tr("1 day") : tr("{1} days", days)), \(trip.told ? tr("{1} knows", partner) : tr("not told"))", opens: .trip(trip.id))))
             bead("trip" + trip.id, .trip, trip.title, trip.start, trip.end.addingTimeInterval(-1))
         }
         for holiday in model.store.holidays where holiday.end >= today {
             let days = (calendar.dateComponents([.day], from: calendar.startOfDay(for: holiday.start), to: calendar.startOfDay(for: holiday.end)).day ?? 0) + 1
-            let long = days % 7 == 0 ? (days == 7 ? "One week" : "\(days / 7) weeks") : "\(days) days"
+            let long = days % 7 == 0 ? (days == 7 ? tr("One week") : tr("{1} weeks", days / 7)) : tr("{1} days", days)
             planned.append((holiday.start, until(holiday.start), RadarThing(id: "hol" + holiday.id.uuidString, what: holiday.name,
                 about: "\(long), \(holiday.status.word.lowercased())", opens: .holiday(holiday.id))))
             bead("hol" + holiday.id.uuidString, .holiday, holiday.name, holiday.start, holiday.end)
@@ -113,15 +113,15 @@ struct RadarBook {
         for rest in engine.looseBreaks where rest.end >= today { bead("school" + rest.id, .school, rest.name, rest.start, rest.end) }
         for event in engine.family where event.end > today {
             planned.append((event.start, until(event.start), RadarThing(id: "fam" + event.id, what: event.title,
-                about: event.isAllDay ? "All day" : time(event.start))))
+                about: event.isAllDay ? tr("All day") : time(event.start))))
             bead("fam" + event.id, .event, event.title, event.start, event.end.addingTimeInterval(-1), event.isAllDay ? "" : time(event.start))
         }
         // What comes back every week only counts in the days: further out it is always there.
         // The widget gets a week more, so its days stay right when the app is not opened for a while.
         for occurrence in engine.occurrences(from: today, to: date(14).addingTimeInterval(-1)) {
             let item = occurrence.item, what = item.label.replacingOccurrences(of: ": ", with: ", ")
-            let who = item.owner == .me ? ", yours" : item.owner == .partner ? ", \(partner) goes" : ""
-            let fetch = item.ends == nil || item.fetcher == item.owner ? "" : item.fetcher == .me ? ", you pick up" : item.fetcher == .partner ? ", \(partner) picks up" : ""
+            let who = item.owner == .me ? tr(", yours") : item.owner == .partner ? tr(", {1} goes", partner) : ""
+            let fetch = item.ends == nil || item.fetcher == item.owner ? "" : item.fetcher == .me ? tr(", you pick up") : item.fetcher == .partner ? tr(", {1} picks up", partner) : ""
             bead(occurrence.id, .kid, what, occurrence.date, occurrence.end ?? occurrence.date, time(occurrence.date) + (occurrence.end.map { "–" + time($0) } ?? ""),
                  who: who.isEmpty ? nil : String(who.dropFirst(2)), fetch: fetch.isEmpty ? nil : String(fetch.dropFirst(2)))
             guard until(occurrence.date) < 7 else { continue }
@@ -145,9 +145,9 @@ struct RadarBook {
             all[h].stops[i].berries.append(Berry(id: id, h: h, i: i, what: what, about: about, done: done, skip: skip, act: act, isDone: isDone, isSkipped: skipped))
         }
         func tell(_ trip: Trip) {
-            hang(max(0, until(trip.start) - 10), trip.start, trip.end.addingTimeInterval(-1), "tell|\(trip.id)|tellPartner", "Tell \(partner) about \(trip.title)",
-                 trip.start <= today ? "You are away" : "You leave \(say(until(trip.start)))",
-                 "\(partner) knows about \(trip.title)", "Nothing to tell", .tell(trip.id), isDone: trip.told)
+            hang(max(0, until(trip.start) - 10), trip.start, trip.end.addingTimeInterval(-1), "tell|\(trip.id)|tellPartner", tr("Tell {1} about {2}", partner, trip.title),
+                 trip.start <= today ? tr("You are away") : tr("You leave {1}", say(until(trip.start))),
+                 tr("{1} knows about {2}", partner, trip.title), tr("Nothing to tell"), .tell(trip.id), isDone: trip.told)
         }
         func cover(_ trip: Trip, _ clash: Conflict) {
             let at = max(0, until(clash.date) - 7), day = say(until(clash.date)).dropFirst(3), act = BerryAct.clash(trip: trip.id, id: clash.id)
@@ -156,18 +156,18 @@ struct RadarBook {
                 hang(at, clash.date, clash.date, id, what, about, done, skip, act, isDone: clash.handled)
             }
             switch clash.kind {
-            case .kidDuty: one("Who does \(name)?", "\(day), you are away", "\(name) is covered", "No cover needed")
-            case .familyEvent: one("\(name) without you", "\(day), you are away", "\(name) is sorted", "No clash")
+            case .kidDuty: one(tr("Who does {1}?", name), tr("{1}, you are away", day), tr("{1} is covered", name), tr("No cover needed"))
+            case .familyEvent: one(tr("{1} without you", name), tr("{1}, you are away", day), tr("{1} is sorted", name), tr("No clash"))
             case .schoolHoliday:
                 let holiday = String(name.dropFirst(7))
-                one("Away during \(holiday)", "\(trip.title), \(day)", "\(holiday) is sorted", "Not a problem")
+                one(tr("Away during {1}", holiday), "\(trip.title), \(day)", tr("{1} is sorted", holiday), tr("Not a problem"))
             }
         }
         func settle(_ holiday: Holiday, plan: Bool, was: HolidayStatus, isDone: Bool = false) {
-            let name = holiday.name.isEmpty ? "the holiday" : holiday.name
+            let name = holiday.name.isEmpty ? tr("the holiday") : holiday.name
             hang(until(engine.planningStart(for: holiday)), holiday.start, holiday.end, "holiday|\(holiday.id.uuidString)|\(plan ? "planHoliday" : "bookHoliday")",
-                 plan ? "Plan \(name)" : "Book \(name)", holiday.start <= today ? "It is now" : "It starts \(say(until(holiday.start)))",
-                 plan ? "\(name) is planned" : "\(name) is booked", "Staying home",
+                 plan ? tr("Plan {1}", name) : tr("Book {1}", name), holiday.start <= today ? tr("It is now") : tr("It starts {1}", say(until(holiday.start))),
+                 plan ? tr("{1} is planned", name) : tr("{1} is booked", name), tr("Staying home"),
                  .holiday(holiday.id, to: plan ? .decided : .booked, was: was), isDone: isDone, aside: holiday.status == .stayingHome)
         }
         let trips = engine.trips
@@ -245,7 +245,7 @@ final class RadarSim: ObservableObject {
             let pulled = (g?.far ?? 0) > 18
             let now = aside ? berry.skip : open != pulled ? berry.what : gone ? berry.skip : berry.done
             // Just pulled, the ring says how to take it back. Later it says what it was about.
-            return (now, open || pulled || !touched ? berry.about : "Undo")
+            return (now, open || pulled || !touched ? berry.about : tr("Undo"))
         }
     }
 
@@ -688,6 +688,7 @@ struct RadarPlace: View {
             Text.fact(stop.when).foregroundStyle(late ? Jos.sun : sky.lit ? Jos.nightInk : Jos.muted)
             Text(stop.loud).font(Jos.font(loud)).tracking(-0.055 * loud)
                 .foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink).lineLimit(1).minimumScaleFactor(0.6)
+                .accessibilityAddTraits(.isHeader)
         }
     }
 
@@ -700,7 +701,7 @@ struct RadarPlace: View {
         let fit = room * across, shown = things.count > fit ? max(0, fit - 1) : things.count
         let size: Double = high <= 712 ? 24 : things.count > 2 || high <= 760 ? 28 : 44
         if things.isEmpty && stop.berries.isEmpty {
-            Text("Nothing planned").font(Jos.font(size)).tracking(-0.035 * size).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
+            Text(tr("Nothing planned")).font(Jos.font(size)).tracking(-0.035 * size).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
                 .padding(.top, high <= 712 ? Jos.s1 : Jos.s3)
         } else if !things.isEmpty {
             HStack(alignment: .top, spacing: Jos.s5) {
@@ -709,7 +710,7 @@ struct RadarPlace: View {
                         ForEach(Array(things.prefix(shown).dropFirst(k * rows).prefix(rows))) { entry($0, size, late) }
                         if k == across - 1, things.count > shown {
                             let more = things.count - shown
-                            word(shown > 0 ? "And \(more) more" : more == 1 ? "1 thing planned" : "\(more) things planned", late) { open = true }
+                            word(shown > 0 ? tr("And {1} more", more) : more == 1 ? tr("1 thing planned") : tr("{1} things planned", more), late) { open = true }
                         }
                     }
                     .frame(maxWidth: across > 1 ? .infinity : nil, alignment: .leading)
@@ -761,7 +762,7 @@ struct RadarPlace: View {
         let size: Double = high <= 712 ? 24 : 28
         let one = GridItem(.flexible(), spacing: Jos.s5, alignment: .topLeading)
         return VStack(alignment: .leading, spacing: Jos.s4) {
-            word("Back to the string", late) { open = false }
+            word(tr("Back to the string"), late) { open = false }
             ScrollView {
                 LazyVGrid(columns: wide ? [one, one] : [one], alignment: .leading, spacing: high <= 712 ? Jos.s3 : Jos.s4) {
                     ForEach(stop.planned) { entry($0, size, late).frame(maxWidth: .infinity, alignment: .leading) }
@@ -783,10 +784,10 @@ struct RadarPlace: View {
             list.append(Launch(kind: .ask, name: assistant.ask, note: assistant.note))
         }
         if Outward.draft(berry, model) != nil {
-            list.append(Launch(kind: .write, name: "Write to \(partner.isEmpty ? "your partner" : partner)", note: Reach.messenger(settings.messenger).note))
+            list.append(Launch(kind: .write, name: tr("Write to {1}", partner.isEmpty ? tr("your partner") : partner), note: Reach.messenger(settings.messenger).note))
         }
-        list.append(Launch(kind: .done, name: "Done", note: berry.done))
-        list.append(Launch(kind: .skip, name: "Not needed", note: berry.skip))
+        list.append(Launch(kind: .done, name: tr("Done"), note: berry.done))
+        list.append(Launch(kind: .skip, name: tr("Not needed"), note: berry.skip))
         return list
     }
 
@@ -1023,7 +1024,7 @@ struct RadarPlace: View {
                 if acted || (berry && !list) { sky.rest() }
             })
         // What hangs at the sun, where it hangs. The drawing moves by itself, so this looks again now and then.
-        .overlay { TimelineView(.periodic(from: .now, by: 0.4)) { _ in JosParts(name: "What needs you", parts: hanging()) } }
+        .overlay { TimelineView(.periodic(from: .now, by: 0.4)) { _ in JosParts(name: tr("What needs you"), parts: hanging()) } }
     }
 
     /// Each berry under the sun and the words beside it, the sun itself, and the stop to either side of it.
@@ -1033,13 +1034,13 @@ struct RadarPlace: View {
         for cord in sim.hanging(sim.k, sim.now) where cord.show > 0.5 && !(cord.listed && cord.row == nil) {
             let berry = cord.berry
             all.append(JosPart(id: berry.id, says: cord.open ? "\(berry.what), \(berry.about)" : cord.gone ? berry.skip : berry.done,
-                               value: cord.open ? "To do" : "Done", frame: box(cord.x, cord.y), act: { sim.toggle(cord) }))
-            if cord.open, let text = cord.text { all.append(JosPart(id: "open " + berry.id, says: "Open \(berry.what)", frame: text, act: { sim.opens(berry) })) }
+                               value: cord.open ? tr("To do") : tr("Done"), frame: box(cord.x, cord.y), act: { sim.toggle(cord) }))
+            if cord.open, let text = cord.text { all.append(JosPart(id: "open " + berry.id, says: tr("Open {1}", berry.what), frame: text, act: { sim.opens(berry) })) }
         }
         let far = sim.travel(sim.k)
-        if sim.now > 0 { all.append(JosPart(id: "nearer", says: "One nearer", frame: box(sim.sun.x - far, MID), act: { sim.go(sim.k, sim.now - 1) })) }
-        if Double(sim.now) < sim.last { all.append(JosPart(id: "further", says: "One further", frame: box(sim.sun.x + far, MID), act: { sim.go(sim.k, sim.now + 1) })) }
-        all.append(JosPart(id: "next", says: "Next thing", frame: box(sim.sun.x, sim.sun.y), act: { sim.next() }))
+        if sim.now > 0 { all.append(JosPart(id: "nearer", says: tr("One nearer"), frame: box(sim.sun.x - far, MID), act: { sim.go(sim.k, sim.now - 1) })) }
+        if Double(sim.now) < sim.last { all.append(JosPart(id: "further", says: tr("One further"), frame: box(sim.sun.x + far, MID), act: { sim.go(sim.k, sim.now + 1) })) }
+        all.append(JosPart(id: "next", says: tr("Next thing"), frame: box(sim.sun.x, sim.sun.y), act: { sim.next() }))
         return all
     }
 }
@@ -1094,7 +1095,7 @@ struct RadarRing: View {
                 sky.rest(1.3)
             })
         .accessibilityRepresentation {
-            Button("How far you look: \(name)") { sim.ringDown(); sim.ringUp() }
+            Button(tr("How far you look: {1}", name)) { sim.ringDown(); sim.ringUp() }
         }
     }
 }

@@ -2,6 +2,8 @@ import XCTest
 @testable import RadarCore
 
 final class SchoolTests: XCTestCase {
+    override class func setUp() { Lang.pin("en") }
+
     var cal: Calendar = {
         var c = Calendar(identifier: .gregorian)
         c.timeZone = TimeZone(identifier: "Europe/Brussels")!

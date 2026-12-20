@@ -21,7 +21,7 @@ final class TouchTests: XCTestCase {
 
     private func start(_ arguments: [String]) {
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
-        app.launchArguments = ["-demo"] + arguments
+        app.launchArguments = ["-demo", "-AppleLanguages", "(en)"] + arguments
         app.launch()
         wait(2)
     }
@@ -32,6 +32,11 @@ final class TouchTests: XCTestCase {
         start(["-tab", "4", "-field", "5", "-school", "/tmp/radar-school/school-scan.pdf"])
         wait(4)
         shot("40-school")
+        // The calendar is a scan: the dates in it were read from a picture. Without this the test once passed
+        // on a screen that said the file could not be opened.
+        let says = { (words: String) in self.app.descendants(matching: .any).matching(NSPredicate(format: "label CONTAINS[c] %@", words)).firstMatch.exists }
+        XCTAssertFalse(says("Cannot open it"), "the example calendar opens")
+        XCTAssertTrue(says("Carnaval"), "a date from the calendar stands in the list")
         at(200, 760).press(forDuration: 0.1, thenDragTo: at(200, 160))
         wait(1)
         shot("41-more")

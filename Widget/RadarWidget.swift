@@ -74,13 +74,13 @@ struct WireWidgetView: View {
         case .accessoryCircular:
             VStack(spacing: 0) {
                 Text("\(open.count)").font(.system(size: 22, weight: .semibold)).minimumScaleFactor(0.6).lineLimit(1)
-                Text("to do").font(.system(size: 13)).lineLimit(1)
+                Text(tr("to do")).font(.system(size: 13)).lineLimit(1)
             }
             .containerBackground(.clear, for: .widget)
         case .accessoryRectangular:
             VStack(alignment: .leading, spacing: 0) {
                 Text(wire.head).font(.system(size: 15, weight: .semibold)).lineLimit(1)
-                Text(open.first?.title ?? "Nothing needs you").font(.system(size: 15)).lineLimit(2).privacySensitive()
+                Text(open.first?.title ?? tr("Nothing needs you")).font(.system(size: 15)).lineLimit(2).privacySensitive()
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .containerBackground(.clear, for: .widget)
@@ -122,8 +122,8 @@ struct StandWidget: Widget {
         StaticConfiguration(kind: "BerryStand", provider: StandProvider()) { entry in
             StandWidgetView(entry: entry)
         }
-        .configurationDisplayName("Berry, on the stand")
-        .description("Today as a string under the sky. The sun is now.")
+        .configurationDisplayName(tr("Berry, on the stand"))
+        .description(tr("Today as a string under the sky. The sun is now."))
         .supportedFamilies([.systemSmall, .systemMedium])
         // The sky belongs to it: StandBy keeps it.
         .containerBackgroundRemovable(false)
@@ -145,7 +145,7 @@ struct RadarWidget: Widget {
             WireWidgetView(entry: entry)
         }
         .configurationDisplayName("Berry")
-        .description("What needs you, what is taken care of and what is planned: in the days, the weeks or the months ahead.")
+        .description(tr("What needs you, what is taken care of and what is planned: in the days, the weeks or the months ahead."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()
     }

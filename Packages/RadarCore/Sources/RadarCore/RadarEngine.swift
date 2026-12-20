@@ -100,10 +100,10 @@ public struct RadarEngine: Sendable {
             add(.kidDuty, occurrence.item.id.uuidString, occurrence.item.label, occurrence.date)
         }
         for holiday in store.holidays where holiday.start < trip.end && trip.start <= endOfDay(holiday.end) {
-            add(.schoolHoliday, holiday.id.uuidString, "During \(holiday.name)", max(holiday.start, trip.start))
+            add(.schoolHoliday, holiday.id.uuidString, tr("During {1}", holiday.name), max(holiday.start, trip.start))
         }
         for rest in looseBreaks where rest.start < trip.end && trip.start <= endOfDay(rest.end) {
-            add(.schoolHoliday, rest.id, "During \(rest.name)", max(rest.start, trip.start))
+            add(.schoolHoliday, rest.id, tr("During {1}", rest.name), max(rest.start, trip.start))
         }
         return result.sorted { $0.date < $1.date }
     }
@@ -117,11 +117,11 @@ public struct RadarEngine: Sendable {
     public func relative(_ date: Date) -> String {
         let days = daysUntil(date)
         switch days {
-        case ..<0: return "now"
-        case 0: return "today"
-        case 1: return "tomorrow"
-        case 2..<21: return "in \(days) days"
-        default: return "in \(days / 7) weeks"
+        case ..<0: return tr("now")
+        case 0: return tr("today")
+        case 1: return tr("tomorrow")
+        case 2..<21: return tr("in {1} days", days)
+        default: return tr("in {1} weeks", days / 7)
         }
     }
 
@@ -131,7 +131,7 @@ public struct RadarEngine: Sendable {
 
     /// Everything that needs a decision or a conversation, most pressing first.
     public var attention: [AttentionItem] {
-        let partner = store.settings.partnerName.isEmpty ? "your partner" : store.settings.partnerName
+        let partner = store.settings.partnerName.isEmpty ? tr("your partner") : store.settings.partnerName
         var items: [AttentionItem] = []
         for trip in trips {
             let days = daysUntil(trip.start)
@@ -139,17 +139,17 @@ public struct RadarEngine: Sendable {
             if !trip.told, !store.settings.solo {
                 items.append(AttentionItem(
                     id: "tell|\(trip.id)", kind: .tellPartner,
-                    title: "Tell \(partner): \(trip.title)",
-                    detail: "Trip starts \(relative(trip.start))",
+                    title: tr("Tell {1}: {2}", partner, trip.title),
+                    detail: tr("Trip starts {1}", relative(trip.start)),
                     date: trip.start,
                     severity: days <= store.settings.tellLeadDays ? .urgent : .soon))
             }
             for conflict in conflicts(for: trip) where !conflict.handled {
                 let what: String
                 switch conflict.kind {
-                case .familyEvent: what = "Clash: \(conflict.title)"
-                case .kidDuty: what = "Needs cover: \(conflict.title)"
-                case .schoolHoliday: what = "Away \(conflict.title.prefix(1).lowercased() + conflict.title.dropFirst())"
+                case .familyEvent: what = tr("Clash: {1}", conflict.title)
+                case .kidDuty: what = tr("Needs cover: {1}", conflict.title)
+                case .schoolHoliday: what = tr("Away {1}", conflict.title.prefix(1).lowercased() + conflict.title.dropFirst())
                 }
                 items.append(AttentionItem(
                     id: "conflict|\(trip.id)|\(conflict.id)", kind: .conflict,
@@ -166,8 +166,8 @@ public struct RadarEngine: Sendable {
             let open = holiday.status == .open
             items.append(AttentionItem(
                 id: "holiday|\(holiday.id.uuidString)", kind: open ? .planHoliday : .bookHoliday,
-                title: open ? "Plan \(holiday.name)" : "Book \(holiday.name)",
-                detail: open ? "Starts \(relative(holiday.start)), nothing decided" : "Starts \(relative(holiday.start)), not booked yet",
+                title: open ? tr("Plan {1}", holiday.name) : tr("Book {1}", holiday.name),
+                detail: open ? tr("Starts {1}, nothing decided", relative(holiday.start)) : tr("Starts {1}, not booked yet", relative(holiday.start)),
                 date: holiday.start,
                 severity: late ? .urgent : .soon))
         }
@@ -191,7 +191,7 @@ public struct RadarEngine: Sendable {
             schedule.append(Snapshot.Entry(date: occurrence.date, title: item.label, mine: item.owner == .me))
             // Picking up is a moment of its own.
             if let end = occurrence.end {
-                schedule.append(Snapshot.Entry(date: end, title: "Pick up \(item.child.isEmpty ? item.title : item.child)", mine: item.fetcher == .me))
+                schedule.append(Snapshot.Entry(date: end, title: tr("Pick up {1}", item.child.isEmpty ? item.title : item.child), mine: item.fetcher == .me))
             }
         }
         schedule.sort { $0.date < $1.date }
@@ -212,7 +212,7 @@ public struct RadarEngine: Sendable {
             guard fire > now else { continue }
             let time = String(format: "%02d:%02d", occurrence.item.hour, occurrence.item.minute)
             result.append(PlannedNotification(id: "kid|\(occurrence.id)", fireDate: fire,
-                                              title: occurrence.item.label, body: "At \(time). This one is yours."))
+                                              title: occurrence.item.label, body: tr("At {1}. This one is yours.", time)))
         }
         // Half an hour before it ends, when picking up is yours. One that is going on now still counts.
         for occurrence in occurrences(from: today, to: end) where occurrence.item.fetcher == .me {
@@ -221,15 +221,15 @@ public struct RadarEngine: Sendable {
             guard fire > now else { continue }
             let item = occurrence.item
             result.append(PlannedNotification(id: "pick|\(occurrence.id)", fireDate: fire,
-                                              title: "Pick up \(item.child.isEmpty ? item.title : item.child)",
-                                              body: "\(item.title.prefix(1).uppercased() + item.title.dropFirst()) ends at \(KidItem.clock(at)). This one is yours."))
+                                              title: tr("Pick up {1}", item.child.isEmpty ? item.title : item.child),
+                                              body: tr("{1} ends at {2}. This one is yours.", item.title.prefix(1).uppercased() + item.title.dropFirst(), KidItem.clock(at))))
         }
         // One nudge tonight (or tomorrow) for whatever is urgent on the radar.
         let urgent = attention.filter { $0.severity == .urgent }
         if let first = urgent.first {
             var fire = evening(of: now)
             if fire <= now { fire = evening(of: calendar.date(byAdding: .day, value: 1, to: now) ?? now) }
-            let more = urgent.count > 1 ? " (+\(urgent.count - 1) more)" : ""
+            let more = urgent.count > 1 ? tr(" (+{1} more)", urgent.count - 1) : ""
             result.append(PlannedNotification(id: "radar|urgent", fireDate: fire,
                                               title: first.title + more, body: first.detail))
         }
@@ -238,8 +238,8 @@ public struct RadarEngine: Sendable {
             let fire = evening(of: planningStart(for: holiday))
             guard fire > now else { continue }
             result.append(PlannedNotification(id: "holiday|\(holiday.id.uuidString)", fireDate: fire,
-                                              title: "Time to plan \(holiday.name)",
-                                              body: "It starts in \(holiday.leadWeeks) weeks and nothing is decided."))
+                                              title: tr("Time to plan {1}", holiday.name),
+                                              body: tr("It starts in {1} weeks and nothing is decided.", holiday.leadWeeks)))
         }
         return Array(result.sorted { $0.fireDate < $1.fireDate }.prefix(limit))
     }

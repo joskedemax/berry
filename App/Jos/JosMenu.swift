@@ -1,3 +1,4 @@
+import RadarCore
 import SwiftUI
 import UIKit
 
@@ -306,8 +307,8 @@ struct JosPlaces<Page: View>: View {
                             }
                             .onEnded { value in menu.letLoose(value.location, room, from: at) })
                     // Shut, the sun is the menu. Open, every place is a stop on the string.
-                    JosParts(name: "Places", parts: !menu.isOpen
-                        ? [JosPart(id: "menu", says: "Menu", value: names[min(at, names.count - 1)],
+                    JosParts(name: tr("Places"), parts: !menu.isOpen
+                        ? [JosPart(id: "menu", says: tr("Menu"), value: names[min(at, names.count - 1)],
                                    frame: CGRect(x: room.shut - 28, y: room.rest - 44, width: 48, height: 88),
                                    act: { menu.low = room.y1; menu.stepOut(from: at) })]
                         : names.indices.map { k in

@@ -58,7 +58,7 @@ private struct Fit: ViewModifier {
 enum Place: Int, CaseIterable {
     case radar, trips, kids, holidays, setup
 
-    var name: String { ["Radar", "Trips", "Kids", "Holidays", "Set up"][rawValue] }
+    var name: String { [tr("Radar"), tr("Trips"), tr("Kids"), tr("Holidays"), tr("Set up")][rawValue] }
 }
 
 /// One thing, opened from a place.
@@ -168,7 +168,7 @@ struct RootView: View {
             let half = width / 2
             HStack(alignment: .top, spacing: 0) {
                 column(top: insets.top, lead: Jos.s6 + insets.leading, trail: Jos.s4) {
-                    Words(place.name, .say).padding(.top, Jos.s5).padding(.bottom, Jos.s3)
+                    heading(place).padding(.top, Jos.s5).padding(.bottom, Jos.s3)
                 } below: { list(place, wide: true) }
                     .frame(width: half)
                 // The right page keeps clear of the cord of the menu, and no more than that: words need the room.
@@ -188,11 +188,19 @@ struct RootView: View {
                 if page != nil {
                     JosBack(text: (nav.from ?? place).name) { nav.back() }
                 } else {
-                    Words(place.name, .say).padding(.top, Jos.s5).padding(.bottom, Jos.s3)
+                    heading(place).padding(.top, Jos.s5).padding(.bottom, Jos.s3)
                 }
             } below: {
                 if let page { thing(page).id(page) } else { list(place) }
             }
+        }
+    }
+
+    /// The name of the place. With the example family it says so, so nobody takes it for their own.
+    private func heading(_ place: Place) -> some View {
+        HStack(alignment: .firstTextBaseline, spacing: Jos.s3) {
+            Words(place.name, .say)
+            if model.example { Fact(tr("Example family")) }
         }
     }
 
@@ -253,7 +261,14 @@ struct RootView: View {
         if let place = Place(rawValue: UserDefaults.standard.integer(forKey: "tab")) { nav.place = place }
         if UserDefaults.standard.bool(forKey: "sky") { sky.stay = true; sky.touch(UserDefaults.standard.object(forKey: "hue") == nil ? 1.3 : UserDefaults.standard.double(forKey: "hue")) }
         switch UserDefaults.standard.string(forKey: "open") {
-        case "trip": Demo.events.first { $0.calendarID == "work" }.map { nav.open(.trip($0.id)) }
+        case "trip":
+            // A trip is only there once the calendar has been read, and an opened trip that is not there closes itself.
+            Task { @MainActor in
+                for _ in 0..<30 {
+                    if let trip = model.engine.trips.first { nav.open(.trip(trip.id)); break }
+                    try? await Task.sleep(nanoseconds: 100_000_000)
+                }
+            }
         case "kid": model.store.kidItems.first.map { nav.open(.kid($0.id)) }
         case "holiday": model.store.holidays.last.map { nav.open(.holiday($0.id)) }
         default: break
@@ -282,6 +297,8 @@ struct Words: View {
 
     var body: some View {
         Text(text).jos(letter).foregroundStyle(sky.lit ? Jos.nightInk : quiet ? Jos.muted : Jos.ink)
+            // Large words name what is under them: VoiceOver can jump from one to the next.
+            .accessibilityAddTraits(letter.size >= 32 && !quiet ? .isHeader : [])
     }
 }
 

@@ -26,16 +26,16 @@ struct KidsPlace: View {
         let k = min(max(at, 0), max(0, kids.count - 1)), child = kids.isEmpty ? nil : kids[k]
         let week = store.week(of: child ?? "")
         let typed = draft.trimmingCharacters(in: .whitespaces)
-        let names = naming == .new ? kids + [typed.isEmpty ? "Name" : typed] : naming == .old && !typed.isEmpty ? kids.enumerated().map { $0.offset == k ? typed : $0.element } : kids
+        let names = naming == .new ? kids + [typed.isEmpty ? tr("Name") : typed] : naming == .old && !typed.isEmpty ? kids.enumerated().map { $0.offset == k ? typed : $0.element } : kids
         VStack(alignment: .leading, spacing: 0) {
             ChildString(names: names, at: naming == .new ? names.count - 1 : k, quiet: openID != nil, adding: naming == .new,
                         pick: { j in pick(j, k, kids) }, add: { begin(.new, "") })
                 .padding(.horizontal, -Jos.s4)
             if naming != nil {
-                JosWrite(name: "Name", text: $draft, size: 32, fresh: true, onDone: { named(child) })
+                JosWrite(name: tr("Name"), text: $draft, size: 32, fresh: true, onDone: { named(child) })
                 HStack(spacing: Jos.s4) {
-                    JosWord("Done", on: true) { named(child) }
-                    if naming == .old, let child { JosWord("Take \(child) away") { take(child) } }
+                    JosWord(tr("Done"), on: true) { named(child) }
+                    if naming == .old, let child { JosWord(tr("Take {1} away", child)) { take(child) } }
                 }
             }
             Fact(summary(week, kids)).padding(.top, Jos.s2)
@@ -49,7 +49,7 @@ struct KidsPlace: View {
                             HStack { Fact(shortDay(day)); Spacer(minLength: 0) }.frame(height: 36).contentShape(Rectangle())
                         }
                         .buttonStyle(.plain)
-                        .accessibilityLabel("\(fullDay(day)), nothing. Add a hobby")
+                        .accessibilityLabel(tr("{1}, nothing. Add a hobby", fullDay(day)))
                         .modifier(OnString(kind: .speck, centre: 18, last: n == 6))
                     }
                     ForEach(those) { item in
@@ -59,7 +59,7 @@ struct KidsPlace: View {
                         } else {
                             Button { open(item) } label: {
                                 VStack(alignment: .leading, spacing: 3) {
-                                    Words(item.title.isEmpty ? "New" : item.title).lineLimit(1)
+                                    Words(item.title.isEmpty ? tr("New") : item.title).lineLimit(1)
                                     Fact(about(item, child))
                                 }
                                 .padding(.top, 4).padding(.bottom, 10)
@@ -72,25 +72,25 @@ struct KidsPlace: View {
                 }
             }
             .padding(.top, Jos.s3)
-            if openID == nil || wide { JosButton(text: "Add a hobby", done: "Added", wait: 0.3) { add(nil, child, week) } }
+            if openID == nil || wide { JosButton(text: tr("Add a hobby"), done: tr("Added"), wait: 0.3) { add(nil, child, week) } }
             }
         }
         .onChange(of: openID) { _, new in if new != nil { naming = nil } }
     }
 
     private func summary(_ week: [KidItem], _ kids: [String]) -> String {
-        if naming == .new { return "Their name, then their week" }
-        if week.isEmpty { return kids.isEmpty ? "Nobody yet" : "An empty week" }
-        return "\(week.count) a week, you bring \(week.filter { $0.owner == .me }.count), you pick up \(week.filter { $0.fetcher == .me }.count)"
+        if naming == .new { return tr("Their name, then their week") }
+        if week.isEmpty { return kids.isEmpty ? tr("Nobody yet") : tr("An empty week") }
+        return tr("{1} a week, you bring {2}, you pick up {3}", week.count, week.filter { $0.owner == .me }.count, week.filter { $0.fetcher == .me }.count)
     }
 
     /// When it is, who brings, and who picks up when that is someone else.
     private func about(_ item: KidItem, _ child: String?) -> String {
-        let name = model.store.settings.partnerName.trimmingCharacters(in: .whitespaces), partner = name.isEmpty ? "your partner" : name
-        let brings = item.owner == .me ? "you bring" : item.owner == .partner ? "\(partner) brings" : "someone brings"
-        let fetch = item.fetcher == item.owner ? "" : item.fetcher == .me ? ", you pick up" : item.fetcher == .partner ? ", \(partner) picks up" : ", someone picks up"
+        let name = model.store.settings.partnerName.trimmingCharacters(in: .whitespaces), partner = name.isEmpty ? tr("your partner") : name
+        let brings = item.owner == .me ? tr("you bring") : item.owner == .partner ? tr("{1} brings", partner) : tr("someone brings")
+        let fetch = item.fetcher == item.owner ? "" : item.fetcher == .me ? tr(", you pick up") : item.fetcher == .partner ? tr(", {1} picks up", partner) : tr(", someone picks up")
         let others = item.names.filter { name in child.map { !KidItem.same($0, name) } ?? true }
-        return "\(shortDay(item.weekday)) \(item.times.replacingOccurrences(of: " to ", with: "–")), \(brings)\(fetch)\(others.isEmpty || child == nil ? "" : ", with " + others.joined(separator: " & "))"
+        return "\(shortDay(item.weekday)) \(item.times.replacingOccurrences(of: tr(" to "), with: "–")), \(brings)\(fetch)\(others.isEmpty || child == nil ? "" : tr(", with ") + others.joined(separator: " & "))"
     }
 
     private func pick(_ j: Int, _ k: Int, _ kids: [String]) {
@@ -197,7 +197,7 @@ struct ChildString: View {
             let pal = Pal(sky), y = 26.0, w = size.width
             func word(_ s: String, _ ink: Color) -> GraphicsContext.ResolvedText { g.resolve(Text(s).font(Jos.font(20)).tracking(-0.6).foregroundColor(ink)) }
             var words = names.enumerated().map { word($0.element, $0.offset == at ? pal.ink : pal.muted) }
-            if !adding { words.append(word(names.isEmpty ? "Add a child" : "Add", pal.muted)) }
+            if !adding { words.append(word(names.isEmpty ? tr("Add a child") : tr("Add"), pal.muted)) }
             var slots: [(mid: Double, half: Double)] = [], cursor = Jos.s4
             for text in words {
                 let half = max(24, text.measure(in: josRoom).width / 2)
@@ -245,17 +245,17 @@ struct ChildString: View {
             if !adding, j == sim.slots.count - 1 { add() } else if !(adding && j == sim.slots.count - 1) { pick(j) }
         }
         .sensoryFeedback(.selection, trigger: at)
-        .overlay { JosParts(name: "Children", parts: parts) }
+        .overlay { JosParts(name: tr("Children"), parts: parts) }
     }
 
     /// Each name where it is drawn, and the ring that adds one.
     private var parts: [JosPart] {
         var all: [JosPart] = [], cursor = Jos.s4
-        let words = names + (adding ? [] : [names.isEmpty ? "Add a child" : "Add"])
+        let words = names + (adding ? [] : [names.isEmpty ? tr("Add a child") : tr("Add")])
         for (j, word) in words.enumerated() {
             let wide = (word as NSString).size(withAttributes: [.font: Jos.uiFont(20), .kern: -0.6]).width, half = max(24, wide / 2)
             let adds = !adding && j == words.count - 1
-            all.append(JosPart(id: "\(j) \(word)", says: adds ? "Add a child" : word, frame: CGRect(x: cursor - 8, y: 0, width: 2 * half + 16, height: 86),
+            all.append(JosPart(id: "\(j) \(word)", says: adds ? tr("Add a child") : word, frame: CGRect(x: cursor - 8, y: 0, width: 2 * half + 16, height: 86),
                                on: !adds && j == at, act: { if adds { add() } else if !(adding && j == words.count - 1) { pick(j) } }))
             cursor += 2 * half + 28
         }
@@ -285,13 +285,13 @@ struct KidEditor: View {
     var body: some View {
         if let item {
             let it = item.wrappedValue, pal = Pal(sky), kids = model.store.kids, size: CGFloat = inline ? 24 : 32
-            let name = model.store.settings.partnerName.trimmingCharacters(in: .whitespaces), who = ["You", name.isEmpty ? "Your partner" : name, "Someone else"]
+            let name = model.store.settings.partnerName.trimmingCharacters(in: .whitespaces), who = [tr("You"), name.isEmpty ? tr("Your partner") : name, tr("Someone else")]
             VStack(alignment: .leading, spacing: 0) {
-                TextField("", text: item.title, prompt: Text("What").foregroundColor(pal.ink.opacity(0.45)))
+                TextField("", text: item.title, prompt: Text(tr("What")).foregroundColor(pal.ink.opacity(0.45)))
                     .font(Jos.font(size)).tracking(-0.03 * size)
                     .foregroundStyle(pal.ink).tint(sky.lit ? Jos.nightInk : Jos.dot)
                     .focused($writing).submitLabel(.done).autocorrectionDisabled()
-                    .accessibilityLabel("What it is")
+                    .accessibilityLabel(tr("What it is"))
                     .frame(height: 38)
                     .id("kid-title")
                 DaySpan(from: it.starts, to: it.ends, inset: inline ? 44 : 0) { from, to in
@@ -302,22 +302,22 @@ struct KidEditor: View {
                 .padding(.leading, inline ? -44 : 0)
                 if kids.count > 1 {
                     let mine = Set(kids.indices.filter { j in it.names.contains { KidItem.same($0, kids[j]) } })
-                    JosWords(name: "For", options: kids, on: it.names.isEmpty ? Set(kids.indices) : mine) { j in
+                    JosWords(name: tr("For"), options: kids, on: it.names.isEmpty ? Set(kids.indices) : mine) { j in
                         var now = it.names.isEmpty ? kids : it.names
                         if let k = now.firstIndex(where: { KidItem.same($0, kids[j]) }) { if now.count > 1 { now.remove(at: k) } } else { now.append(kids[j]) }
                         item.wrappedValue.child = KidItem.join(kids.filter { name in now.contains { KidItem.same($0, name) } })
                     }
                 }
-                JosWords(name: "Day", options: weekdayOrder.map { String(shortDay($0).prefix(2)) }, says: weekdayOrder.map(fullDay),
+                JosWords(name: tr("Day"), options: weekdayOrder.map { String(shortDay($0).prefix(2)) }, says: weekdayOrder.map(fullDay),
                          on: [weekdayOrder.firstIndex(of: it.weekday) ?? 0], spacing: inline ? 10 : 5) { item.wrappedValue.weekday = weekdayOrder[$0] }
-                JosWords(name: "Brings", options: who, on: [Owner.allCases.firstIndex(of: it.owner) ?? 0]) { item.wrappedValue.owner = Owner.allCases[$0] }
-                JosWords(name: "Picks up", options: who, on: [Owner.allCases.firstIndex(of: it.fetcher) ?? 0]) { item.wrappedValue.pickup = Owner.allCases[$0] }
-                JosWords(name: "In school holidays", options: ["Stops", "Goes on"], on: [it.pausedDuringHolidays ? 0 : 1]) { item.wrappedValue.pausedDuringHolidays = $0 == 0 }
+                JosWords(name: tr("Brings"), options: who, on: [Owner.allCases.firstIndex(of: it.owner) ?? 0]) { item.wrappedValue.owner = Owner.allCases[$0] }
+                JosWords(name: tr("Picks up"), options: who, on: [Owner.allCases.firstIndex(of: it.fetcher) ?? 0]) { item.wrappedValue.pickup = Owner.allCases[$0] }
+                JosWords(name: tr("In school holidays"), options: [tr("Stops"), tr("Goes on")], on: [it.pausedDuringHolidays ? 0 : 1]) { item.wrappedValue.pausedDuringHolidays = $0 == 0 }
                 // On a narrow page they go on to the next line, each in one piece.
                 JosFlow(spacing: Jos.s4) {
-                    JosWord("Done", on: true) { nav.back() }
-                    if it.ends != nil { JosWord("No end time") { item.wrappedValue.endHour = nil; item.wrappedValue.endMinute = nil } }
-                    JosWord("Take away") {
+                    JosWord(tr("Done"), on: true) { nav.back() }
+                    if it.ends != nil { JosWord(tr("No end time")) { item.wrappedValue.endHour = nil; item.wrappedValue.endMinute = nil } }
+                    JosWord(tr("Take away")) {
                         nav.back()
                         model.store.kidItems.removeAll { $0.id == id }
                     }
@@ -421,7 +421,7 @@ struct DaySpan: View {
                 g.ring(xb, y, rb, pal.ink)
             }
             g.ball(xa, y, ra, held == .start || held == .both ? pal.glow : pal.ink)
-            let says = sim.ends ? "\(KidItem.clock(sim.a)) to \(KidItem.clock(sim.b))" : KidItem.clock(sim.a)
+            let says = sim.ends ? tr("{1} to {2}", KidItem.clock(sim.a), KidItem.clock(sim.b)) : KidItem.clock(sim.a)
             g.put(g.resolve(Text(says).font(Jos.font(32)).tracking(-1.1).monospacedDigit().foregroundColor(pal.ink)), inset, 30)
         }
         .modifier(Finger(hue: 2, down: { point in
@@ -451,10 +451,10 @@ struct DaySpan: View {
                 // The two ends, where they are drawn: each can be set a step at a time.
                 let end = to ?? min(DaySpan.latest, from + 60), win = rest(from, end)
                 let xa = (Double(from) - win) / DaySpan.window * geo.size.width, xb = (Double(end) - win) / DaySpan.window * geo.size.width
-                JosParts(name: "From when to when", parts: [
-                    JosPart(id: "start", says: "Starts", value: KidItem.clock(from), frame: CGRect(x: xa - 22, y: 54, width: 44, height: 44),
+                JosParts(name: tr("From when to when"), parts: [
+                    JosPart(id: "start", says: tr("Starts"), value: KidItem.clock(from), frame: CGRect(x: xa - 22, y: 54, width: 44, height: 44),
                             step: { up in if up { if from + 5 < end { set(from + 5, to) } } else if from >= 5 { set(from - 5, to) } }),
-                    JosPart(id: "end", says: "Ends", value: to == nil ? "No end time" : KidItem.clock(end), frame: CGRect(x: xb - 22, y: 54, width: 44, height: 44),
+                    JosPart(id: "end", says: tr("Ends"), value: to == nil ? tr("No end time") : KidItem.clock(end), frame: CGRect(x: xb - 22, y: 54, width: 44, height: 44),
                             step: { up in if up { set(from, min(DaySpan.latest, end + 5)) } else if end - 5 > from { set(from, end - 5) } }),
                 ])
             }

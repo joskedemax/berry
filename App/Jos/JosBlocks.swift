@@ -1,3 +1,4 @@
+import RadarCore
 import SwiftUI
 
 // The building blocks of the Joskedemax design system, drawn natively.
@@ -238,7 +239,7 @@ struct JosSwitch: View {
     enum Look { case cord, moon, string }
     var look = Look.moon
     var text: String
-    var words = ("On", "Off")
+    var words = (tr("On"), tr("Off"))
     @Binding var on: Bool
     var hue = 2.0
     @EnvironmentObject private var sky: Sky
@@ -551,7 +552,7 @@ struct JosTicks: View {
         .overlay {
             GeometryReader { geo in
                 JosParts(name: name, parts: items.enumerated().map { k, item in
-                    JosPart(id: item.id, says: [item.text, item.note].filter { !$0.isEmpty }.joined(separator: ", "), value: item.done ? "Ticked" : "Not ticked",
+                    JosPart(id: item.id, says: [item.text, item.note].filter { !$0.isEmpty }.joined(separator: ", "), value: item.done ? tr("Ticked") : tr("Not ticked"),
                             frame: CGRect(x: 0, y: 8 + Double(k) * row, width: geo.size.width, height: row), on: item.done, act: { tick(item) })
                 })
             }
@@ -653,7 +654,7 @@ struct JosChart: View {
 // MARK: Empty: nothing there yet. The horizon waits for the first thing
 
 struct JosEmpty: View {
-    var text = "Nothing"
+    var text = tr("Nothing")
     var note = ""
     var hue = 1.3
     var onAdd: (() -> Void)?
@@ -895,7 +896,7 @@ struct JosLightSwitch: View {
                 if far < 5 { sim.down.v += 260; sim.side.v -= 60 }
                 if far < 5 || far > 18 { theme = scheme == .dark ? "light" : "dark" }
             })
-        .accessibilityRepresentation { Button("Light or dark") { theme = scheme == .dark ? "light" : "dark" } }
+        .accessibilityRepresentation { Button(tr("Light or dark")) { theme = scheme == .dark ? "light" : "dark" } }
     }
 }
 
@@ -921,7 +922,7 @@ struct JosBack: View {
             g.string(Path { $0.move(to: CGPoint(x: 13, y: top)); $0.addQuadCurve(to: CGPoint(x: x - (x - 13) * e, y: y - (y - my) * e), control: CGPoint(x: 13, y: my)) }, pal.ink)
             g.ring(x, y, 13, pal.ink)
             g.put(g.words(text, .say, pal.ink), 40 + sim.side.x * 0.5, mid + sim.down.x * 0.5 - 9)
-            g.put(g.fact("Back", pal.muted), 40 + sim.side.x * 0.5, mid + sim.down.x * 0.5 + 21)
+            g.put(g.fact(tr("Back"), pal.muted), 40 + sim.side.x * 0.5, mid + sim.down.x * 0.5 + 21)
         }
         .frame(width: 250, alignment: .leading)
         .modifier(Finger(hue: 0, move: { _, far in
@@ -933,6 +934,6 @@ struct JosBack: View {
             if tap { sim.down.v += 260; sim.side.v -= 60 }
             if tap || hypot(far.width, far.height) > 18 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.18) { action() } }
         }))
-        .accessibilityRepresentation { Button("Back to \(text)") { action() } }
+        .accessibilityRepresentation { Button(tr("Back to {1}", text)) { action() } }
     }
 }

@@ -36,29 +36,29 @@ struct StartPlace: View {
             }
         }
         var list = [
-            StartStep(id: "calendar", name: "Your calendars", about: "Berry reads them, it never writes", choices: [
-                Launch(kind: .done, name: "Let Berry read", note: "Your phone asks you once"),
-                Launch(kind: .skip, name: "Not now", note: "The string stays empty until you do"),
+            StartStep(id: "calendar", name: tr("Your calendars"), about: tr("Berry reads them, it never writes"), choices: [
+                Launch(kind: .done, name: tr("Let Berry read"), note: tr("Your phone asks you once")),
+                Launch(kind: .skip, name: tr("Not now"), note: tr("The string stays empty until you do")),
             ]),
-            StartStep(id: "partner", name: "Who you plan with", about: "Trips get told, pickups get shared", choices: [
-                Launch(kind: .done, name: "A partner", note: "Their name comes next"),
-                Launch(kind: .skip, name: "Just me", note: "Nothing to tell, nothing to send"),
+            StartStep(id: "partner", name: tr("Who you plan with"), about: tr("Trips get told, pickups get shared"), choices: [
+                Launch(kind: .done, name: tr("A partner"), note: tr("Their name comes next")),
+                Launch(kind: .skip, name: tr("Just me"), note: tr("Nothing to tell, nothing to send")),
             ]),
         ]
         if !settings.solo {
-            list.append(StartStep(id: "writes", name: "How you write to them", about: "A draft opens there, you send it",
+            list.append(StartStep(id: "writes", name: tr("How you write to them"), about: tr("A draft opens there, you send it"),
                                   choices: each(Reach.messengers.map { ($0.id, $0.name, $0.note) })))
         }
-        list.append(StartStep(id: "asks", name: "Where questions go", about: "An assistant gets what Berry knows", choices: each(Reach.assistants.map {
-            ($0.id, $0.name, $0.carries ? "Question ready, you send it" : $0.opens ? "Question copied, you paste it" : "Your phone asks which app")
+        list.append(StartStep(id: "asks", name: tr("Where questions go"), about: tr("An assistant gets what Berry knows"), choices: each(Reach.assistants.map {
+            ($0.id, $0.name, $0.carries ? tr("Question ready, you send it") : $0.opens ? tr("Question copied, you paste it") : tr("Your phone asks which app"))
         })))
-        list.append(StartStep(id: "school", name: "School holidays", about: "So Berry knows when school is out", choices: [
-            Launch(kind: .done, name: "Pick where", note: "A country, then a place"),
-            Launch(kind: .skip, name: "No school", note: "Berry leaves them out"),
+        list.append(StartStep(id: "school", name: tr("School holidays"), about: tr("So Berry knows when school is out"), choices: [
+            Launch(kind: .done, name: tr("Pick where"), note: tr("A country, then a place")),
+            Launch(kind: .skip, name: tr("No school"), note: tr("Berry leaves them out")),
         ]))
-        list.append(StartStep(id: "remind", name: "Reminders", about: "A word when something needs you", choices: [
-            Launch(kind: .done, name: "Remind me", note: "Your phone asks you once"),
-            Launch(kind: .skip, name: "Stay quiet", note: "You look when you want"),
+        list.append(StartStep(id: "remind", name: tr("Reminders"), about: tr("A word when something needs you"), choices: [
+            Launch(kind: .done, name: tr("Remind me"), note: tr("Your phone asks you once")),
+            Launch(kind: .skip, name: tr("Stay quiet"), note: tr("You look when you want")),
         ]))
         return list
     }
@@ -72,18 +72,18 @@ struct StartPlace: View {
         switch id {
         case "calendar":
             let n = settings.workCalendarIDs.union(settings.familyCalendarIDs).count
-            return !model.hasCalendarAccess ? "Not read yet" : n == 0 ? "None picked yet" : n == 1 ? "Reads 1 calendar" : "Reads \(n) calendars"
+            return !model.hasCalendarAccess ? tr("Not read yet") : n == 0 ? tr("None picked yet") : n == 1 ? tr("Reads 1 calendar") : tr("Reads {1} calendars", n)
         case "partner":
             let name = settings.partnerName.trimmingCharacters(in: .whitespaces)
-            return settings.solo ? "Just you" : name.isEmpty ? "A partner" : "With \(name)"
+            return settings.solo ? tr("Just you") : name.isEmpty ? tr("A partner") : tr("With {1}", name)
         case "writes":
-            return settings.messenger == "other" ? "Your phone asks which app" : "Words go by \(Reach.messenger(settings.messenger).name)"
+            return settings.messenger == "other" ? tr("Your phone asks which app") : tr("Words go by {1}", Reach.messenger(settings.messenger).name)
         case "asks":
-            return settings.assistant == "other" ? "Your phone asks which app" : "Questions go to \(Reach.assistant(settings.assistant).name)"
+            return settings.assistant == "other" ? tr("Your phone asks which app") : tr("Questions go to {1}", Reach.assistant(settings.assistant).name)
         case "school":
-            return !settings.schoolHolidays ? "No school holidays" : settings.schoolPlace.isEmpty ? "Not picked yet" : settings.schoolPlace
+            return !settings.schoolHolidays ? tr("No school holidays") : settings.schoolPlace.isEmpty ? tr("Not picked yet") : settings.schoolPlace
         default:
-            return settings.notificationsEnabled ? "Berry reminds you" : "Berry stays quiet"
+            return settings.notificationsEnabled ? tr("Berry reminds you") : tr("Berry stays quiet")
         }
     }
 
@@ -98,9 +98,9 @@ struct StartPlace: View {
 
     private var count: String {
         let all = steps.count, left = left
-        if left == all { return "A few things first, then it runs by itself" }
-        if left == 0 { return "That is all" }
-        return "\(["", "One", "Two", "Three", "Four", "Five", "Six"][min(left, 6)]) to go"
+        if left == all { return tr("A few things first, then it runs by itself") }
+        if left == 0 { return tr("That is all") }
+        return tr("{1} to go", ["", tr("One"), tr("Two"), tr("Three"), tr("Four"), tr("Five"), tr("Six")][min(left, 6)])
     }
 
     var body: some View {
@@ -122,7 +122,8 @@ struct StartPlace: View {
                     let loud = short ? 48.0 : 64.0
                     VStack(alignment: .leading, spacing: Jos.s2) {
                         Fact("Berry")
-                        Text("Start").font(Jos.font(loud)).tracking(-0.055 * loud).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
+                        Text(tr("Start")).font(Jos.font(loud)).tracking(-0.055 * loud).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
+                            .accessibilityAddTraits(.isHeader)
                         Fact(count)
                     }
                     .padding(.leading, gutter).padding(.trailing, clear)
@@ -131,7 +132,14 @@ struct StartPlace: View {
                         ScrollView {
                             VStack(alignment: .leading, spacing: 0) {
                                 rows(steps)
-                                if left > 0 { JosWord("Later") { finish() }.padding(.leading, 44).padding(.top, Jos.s4) }
+                                if left > 0 {
+                                    // Not now, or first a look at how it is with a family that is not yours.
+                                    HStack(spacing: Jos.s4) {
+                                        JosWord(tr("Later")) { finish() }
+                                        JosWord(tr("Example family")) { model.lookAround(true) }
+                                    }
+                                    .padding(.leading, 44).padding(.top, Jos.s4)
+                                }
                             }
                             .padding(.leading, gutter).padding(.trailing, clear)
                             .padding(.top, Jos.s4).padding(.bottom, Jos.s7)
@@ -202,19 +210,19 @@ struct StartPlace: View {
         VStack(alignment: .leading, spacing: Jos.s4) {
             switch id {
             case "partner":
-                JosWrite(name: "Their name", text: $name, size: 32, fresh: true, onDone: named)
-                JosWord("Done", on: true) { named() }
+                JosWrite(name: tr("Their name"), text: $name, size: 32, fresh: true, onDone: named)
+                JosWord(tr("Done"), on: true) { named() }
             case "calendar":
                 if model.calendars.isEmpty {
-                    Speck("None")
+                    Speck(tr("None"))
                 } else {
-                    VStack(alignment: .leading, spacing: Jos.s2) { Fact("Where your work trips are"); ticks("Work calendars", \.workCalendarIDs) }
-                    VStack(alignment: .leading, spacing: Jos.s2) { Fact("Where the family's plans are"); ticks("Family calendars", \.familyCalendarIDs) }
+                    VStack(alignment: .leading, spacing: Jos.s2) { Fact(tr("Where your work trips are")); ticks(tr("Work calendars"), \.workCalendarIDs) }
+                    VStack(alignment: .leading, spacing: Jos.s2) { Fact(tr("Where the family's plans are")); ticks(tr("Family calendars"), \.familyCalendarIDs) }
                 }
-                JosWord("Done", on: true) { settle("calendar") }
+                JosWord(tr("Done"), on: true) { settle("calendar") }
             default:
                 SchoolPicker(start: true)
-                JosWord(settings.schoolPlace.isEmpty ? "Not now" : "Done", on: !settings.schoolPlace.isEmpty) { settle("school") }
+                JosWord(settings.schoolPlace.isEmpty ? tr("Not now") : tr("Done"), on: !settings.schoolPlace.isEmpty) { settle("school") }
             }
         }
     }

@@ -5,7 +5,7 @@ private let dayStyle = Date.FormatStyle().day().month(.abbreviated)
 
 /// From the first day to the last, or the one day it is.
 private func span(_ first: Date, _ last: Date) -> String {
-    Calendar.current.isDate(first, inSameDayAs: last) ? first.formatted(dayStyle) : "\(first.formatted(dayStyle)) to \(last.formatted(dayStyle))"
+    Calendar.current.isDate(first, inSameDayAs: last) ? first.formatted(dayStyle) : tr("{1} to {2}", first.formatted(dayStyle), last.formatted(dayStyle))
 }
 
 // MARK: Trips
@@ -19,18 +19,18 @@ struct TripsPlace: View {
         let engine = model.engine, trips = Array(engine.trips.prefix(12)), others = Array(engine.tripCandidates.prefix(6))
         VStack(alignment: .leading, spacing: Jos.s5) {
             if trips.isEmpty {
-                JosEmpty(text: "No trips")
+                JosEmpty(text: tr("No trips"))
             } else {
-                JosList(name: "Trips", items: trips.map { trip in
+                JosList(name: tr("Trips"), items: trips.map { trip in
                     let open = engine.conflicts(for: trip).filter { !$0.handled }.count
-                    let fact = !trip.told ? "not told" : open > 0 ? "\(open) to sort" : "sorted"
+                    let fact = !trip.told ? tr("not told") : open > 0 ? tr("{1} to sort", open) : tr("sorted")
                     return JosItem(id: trip.id, text: trip.title, note: "\(span(trip.start, trip.end.addingTimeInterval(-1))), \(fact)", hollow: trip.told && open == 0)
-                }, at: $at, row: 56, told: true, opens: "Open") { k in nav.open(.trip(trips[k].id)) }
+                }, at: $at, row: 56, told: true, opens: tr("Open")) { k in nav.open(.trip(trips[k].id)) }
             }
             if !others.isEmpty {
                 VStack(alignment: .leading, spacing: Jos.s1) {
-                    Fact("Also a trip")
-                    JosTicks(name: "Also a trip", items: others.map { JosTick(id: $0.id, text: $0.title, note: $0.start.formatted(dayStyle)) }) { tick, done in
+                    Fact(tr("Also a trip"))
+                    JosTicks(name: tr("Also a trip"), items: others.map { JosTick(id: $0.id, text: $0.title, note: $0.start.formatted(dayStyle)) }) { tick, done in
                         model.setIsTrip(done, event: tick.id)
                     }
                 }
@@ -49,10 +49,10 @@ let weekdayOrder = [2, 3, 4, 5, 6, 7, 1]
 extension HolidayStatus {
     var word: String {
         switch self {
-        case .open: return "Open"
-        case .decided: return "Decided"
-        case .booked: return "Booked"
-        case .stayingHome: return "Home"
+        case .open: return tr("Open")
+        case .decided: return tr("Decided")
+        case .booked: return tr("Booked")
+        case .stayingHome: return tr("Home")
         }
     }
 }
@@ -107,7 +107,7 @@ struct HolidaysPlace: View {
     }
 
     private func away(_ days: Int) -> String {
-        days <= 0 ? "now" : days < 14 ? "in \(days) \(days == 1 ? "day" : "days")" : "in \(Int((Double(days) / 7).rounded())) weeks"
+        days <= 0 ? tr("now") : days < 14 ? tr("in {1} {2}", days, days == 1 ? tr("day") : tr("days")) : tr("in {1} weeks", Int((Double(days) / 7).rounded()))
     }
 
     private func date(_ day: Double) -> Date {
@@ -120,28 +120,28 @@ struct HolidaysPlace: View {
         if let it, let holiday = it.holiday, let index = model.store.holidays.firstIndex(where: { $0.id == holiday.id }) {
             let name = Binding(get: { index < model.store.holidays.count ? model.store.holidays[index].name : "" },
                                set: { if index < model.store.holidays.count { model.store.holidays[index].name = $0 } })
-            TextField("", text: name, prompt: Text("Name").foregroundColor(pal.ink.opacity(0.45)))
+            TextField("", text: name, prompt: Text(tr("Name")).foregroundColor(pal.ink.opacity(0.45)))
                 .font(Jos.font(Letter.say.size)).tracking(Letter.say.tracking)
                 .foregroundStyle(pal.ink).tint(sky.lit ? Jos.nightInk : Jos.dot)
                 .focused($writing).submitLabel(.done).autocorrectionDisabled()
-                .accessibilityLabel("Name of the holiday")
+                .accessibilityLabel(tr("Name of the holiday"))
                 .frame(height: 44)
             Fact("\(span(holiday.start, holiday.end)), \(away(it.away))")
             if let within = it.within {
-                Fact(!it.fills ? "In \(within)" : "\(it.withinKind == .school ? "School holiday" : "In your calendar"), \(it.days) days")
+                Fact(!it.fills ? tr("In {1}", within) : tr("{1}, {2} days", it.withinKind == .school ? tr("School holiday") : tr("In your calendar"), it.days))
             }
             JosWords(name: "", options: HolidayStatus.allCases.map(\.word), on: [HolidayStatus.allCases.firstIndex(of: holiday.status) ?? 0]) { k in
                 // The ring stays where it is: settled, this one is no longer the first that is open.
                 looked = day
                 if index < model.store.holidays.count { model.store.holidays[index].status = HolidayStatus.allCases[k] }
             }
-            Fact(holiday.status.isSettled ? "Taken care of" : (it.planFrom ?? 0) <= 0 ? "Time to plan it" : "Plan from \(date(Double(it.planFrom ?? 0)).formatted(dayStyle))")
+            Fact(holiday.status.isSettled ? tr("Taken care of") : (it.planFrom ?? 0) <= 0 ? tr("Time to plan it") : tr("Plan from {1}", date(Double(it.planFrom ?? 0)).formatted(dayStyle)))
             HStack(spacing: Jos.s4) {
-                JosWord("Dates and notes") {
+                JosWord(tr("Dates and notes")) {
                     looked = day
                     nav.open(.holiday(holiday.id))
                 }
-                JosWord(it.within == nil ? "Take away" : "No plan here") {
+                JosWord(it.within == nil ? tr("Take away") : tr("No plan here")) {
                     looked = day
                     model.store.holidays.removeAll { $0.id == holiday.id }
                 }
@@ -149,18 +149,18 @@ struct HolidaysPlace: View {
         } else if let it {
             Words(it.name, .say).lineLimit(1).frame(height: 44)
             Fact("\(span(it.first, it.last)), \(away(it.away))")
-            Fact("\(it.kind == .school ? "School holiday" : "In your calendar"), \(it.days) days")
-            Fact("Nothing planned")
-            JosButton(text: "Plan this one", done: "Yours", wait: 0.45) {
+            Fact(tr("{1}, {2} days", it.kind == .school ? tr("School holiday") : tr("In your calendar"), it.days))
+            Fact(tr("Nothing planned"))
+            JosButton(text: tr("Plan this one"), done: tr("Yours"), wait: 0.45) {
                 looked = day
                 model.store.holidays.append(Holiday(name: it.name, start: it.first, end: it.last))
             }
         } else {
-            Words("Nothing here", .say, quiet: true).frame(height: 44)
+            Words(tr("Nothing here"), .say, quiet: true).frame(height: 44)
             Fact("\(date(day).formatted(dayStyle)), \(away(Int(day.rounded())))")
-            JosButton(text: "Add one here", done: "Added", wait: 0.45) {
+            JosButton(text: tr("Add one here"), done: tr("Added"), wait: 0.45) {
                 let first = date(day)
-                model.store.holidays.append(Holiday(name: "Holiday", start: first, end: Calendar.current.date(byAdding: .day, value: 6, to: first) ?? first))
+                model.store.holidays.append(Holiday(name: tr("Holiday"), start: first, end: Calendar.current.date(byAdding: .day, value: 6, to: first) ?? first))
                 looked = day.rounded() + 3
             }
         }

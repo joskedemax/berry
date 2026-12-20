@@ -33,6 +33,9 @@ The kids' week is kept per child. The coming year is a ring you turn, with the
 school holidays of the country and place you pick on it, looked up at
 openholidaysapi.org.
 
+The manual, with pictures: [joskedemax.com/berry/guide](https://joskedemax.com/berry/guide/).
+What Berry does with your data: [privacy](https://joskedemax.com/berry/privacy/).
+
 ## Build it
 
 The app is called Berry on the phone. The project and its targets keep
@@ -65,12 +68,19 @@ In Xcode:
 With a free Apple account the app has to be reinstalled from Xcode every 7 days.
 A paid developer account removes that limit.
 
-To look around first without your calendars, start the app with the launch
-argument `-demo` (Product, Scheme, Edit Scheme, Run, Arguments). It shows an
-example family, and nothing of it is saved. This works in the simulator too.
+To look around first without your calendars, tap **Example family** under the
+first questions, or **Look around with an example family** at the end of Set up.
+Berry is then filled with a family that is not yours, and nothing of it is kept.
+**Leave the example** brings back what is yours. In the simulator the launch
+argument `-demo` does the same.
 
-Berry began with one family in Flanders, so the rules read event titles in
-Dutch and English.
+Berry speaks English and Dutch: Dutch when it stands before English in the
+languages of the phone. Every Dutch word is in
+`Packages/RadarCore/Sources/RadarCore/Dutch.swift`, and a test fails when a text
+in the code has none. Berry began with one family in Flanders, so the rules read
+event titles in Dutch and English.
+
+It is for the iPhone only, folding ones included.
 
 ## First use
 

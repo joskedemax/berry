@@ -25,6 +25,21 @@ final class AppModel: ObservableObject {
 
     var engine: RadarEngine { RadarEngine(store: store, events: events) }
 
+    /// You are looking around with the example family: picked in the first questions or under Set up.
+    @Published private(set) var example = false
+
+    /// In and out of the example family. Nothing of it is saved, no calendar is read, no reminder is set,
+    /// and what is yours is back as it was when you leave.
+    func lookAround(_ on: Bool) {
+        guard on != example else { return }
+        Demo.isOn = on
+        example = on
+        store = on ? Demo.family : Storage.loadStore()
+        if store.settings.country.isEmpty { store.settings.country = Locale.current.region?.identifier ?? "" }
+        if on { calendars = Demo.calendars }
+        reloadEvents()
+    }
+
     /// The phone asks about the calendar and about reminders when you say so, in the first run or in Set up:
     /// never out of nothing at the start.
     func start() async {
@@ -154,10 +169,10 @@ final class AppModel: ObservableObject {
         reading = true
         schoolNote = ""
         defer { reading = false }
-        guard let text = await SchoolReader.text(of: url) else { schoolNote = "Cannot open it"; return }
+        guard let text = await SchoolReader.text(of: url) else { schoolNote = tr("Cannot open it"); return }
         let today = Calendar.current.startOfDay(for: Date())
         let all = SchoolPaper.dates(in: text), found = all.filter { $0.end >= today }
-        guard !found.isEmpty else { schoolNote = all.isEmpty ? "No dates found" : "Only past dates"; return }
+        guard !found.isEmpty else { schoolNote = all.isEmpty ? tr("No dates found") : tr("Only past dates"); return }
         let known = Set(store.schoolDates.map(\.id))
         store.schoolDates = (store.schoolDates + found.filter { !known.contains($0.id) }).sorted { ($0.start, $0.title) < ($1.start, $1.title) }
         store.schoolFile = url.lastPathComponent

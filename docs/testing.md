@@ -16,7 +16,7 @@ changed were looked at.
 
 | Layer | Where | What it is for | Runs on |
 |---|---|---|---|
-| Logic | `Packages/RadarCore/Tests` | What counts as a trip, what clashes, what the year holds, what goes out to another app, that an older save still opens. | The Mac, in seconds |
+| Logic | `Packages/RadarCore/Tests` | What counts as a trip, what clashes, what the year holds, what goes out to another app, that an older save still opens, that every text in the code has its Dutch. | The Mac, in seconds |
 | Flows | `UITests/FlowTests.swift` | Every flow from start to end the way somebody goes through it: tap, write, change, take away. | iPhone 17 held tall **and** the open iPhone Duo |
 | Touch | `UITests/TouchTests.swift` | How things feel and look: pulls, throws, slides, turns, and a picture after each step. | iPhone 17 |
 
@@ -57,6 +57,7 @@ Each one runs on both layouts, unless it says so.
 | | `testSetupAsksAgain` | The first questions again, and left for later. |
 | First run | `testFirstRunAnswered` | Every question with its dial and cord: calendars and which ones, a partner and their name, the apps, school, reminders. Then the day. |
 | | `testFirstRunLater` | Nothing has to be answered. |
+| | `testExampleFamily` | From the first questions into the example family, its day on the string, and out again under Set up. |
 
 ## How a test finds something that is drawn
 

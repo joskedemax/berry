@@ -70,7 +70,7 @@ struct YearDial: View {
             g.string(arc(0, far), pal.ink)
             g.string(line(P(0, R - 12), P(0, R + 12)), pal.ink)
             g.ball(P(0, R).x, P(0, R).y, 3.2, pal.ink)
-            g.draw(g.fact("Today", pal.ink), at: P(0, R - 52), anchor: .center)
+            g.draw(g.fact(tr("Today"), pal.ink), at: P(0, R - 52), anchor: .center)
             for (n, name) in sim.months {
                 g.string(line(P(Double(n), R), P(Double(n), R - 7)), pal.ink)
                 if n + 15 <= Year.far { g.draw(g.fact(name, pal.muted), at: P(Double(n) + 15, R - 24), anchor: .center) }
@@ -110,9 +110,9 @@ struct YearDial: View {
             // In the middle: how far away it is.
             let start = sel?.away ?? Int((sim.held ? p : sim.pos.target).rounded())
             let now = sel != nil && start <= 0
-            let big = now ? "Now" : start < 14 ? String(max(0, start)) : String(Int((Double(start) / 7).rounded()))
+            let big = now ? tr("Now") : start < 14 ? String(max(0, start)) : String(Int((Double(start) / 7).rounded()))
             g.draw(g.words(big, R > 110 ? .loud : .title, pal.ink), at: CGPoint(x: cx, y: cy - 4), anchor: .center)
-            if !now { g.draw(g.fact(start < 14 ? (start == 1 ? "day" : "days") : "weeks", pal.muted), at: CGPoint(x: cx, y: cy + 40), anchor: .center) }
+            if !now { g.draw(g.fact(start < 14 ? (start == 1 ? tr("day") : tr("days")) : tr("weeks"), pal.muted), at: CGPoint(x: cx, y: cy + 40), anchor: .center) }
         }
         .modifier(Finger(hue: YearDial.hue(at), down: { point in
             sim.held = true
@@ -160,10 +160,10 @@ struct YearDial: View {
             GeometryReader { geo in
                 // Each holiday where its berry hangs. The one under the sun is the sun.
                 let R = radius(geo.size.width), cx = geo.size.width / 2, cy = R + 76, out = R + YearDial.stem
-                JosParts(name: "The coming year", parts: year.stops.map { stop in
+                JosParts(name: tr("The coming year"), parts: year.stops.map { stop in
                     let under = year.on(at)?.id == stop.id, turn = under ? -.pi / 2 : (-90 + (stop.mid - at) / YearDial.turn * 360) * .pi / 180
-                    let days = "\(stop.first.formatted(.dateTime.day().month(.abbreviated))) to \(stop.last.formatted(.dateTime.day().month(.abbreviated)))"
-                    return JosPart(id: stop.id, says: "\(stop.name), \(days)", value: !stop.isPlan ? "Nothing planned" : stop.isOpen ? "Open" : "Settled",
+                    let days = tr("{1} to {2}", stop.first.formatted(.dateTime.day().month(.abbreviated)), stop.last.formatted(.dateTime.day().month(.abbreviated)))
+                    return JosPart(id: stop.id, says: "\(stop.name), \(days)", value: !stop.isPlan ? tr("Nothing planned") : stop.isOpen ? tr("Open") : tr("Settled"),
                                    frame: CGRect(x: cx + cos(turn) * out - 22, y: cy + sin(turn) * out - 22, width: 44, height: 44), on: under, act: { at = stop.mid })
                 })
             }

@@ -55,7 +55,7 @@ struct Wire {
         var title: String { need && row.isDone ? (row.skipped ? row.skip : row.done) : row.what }
     }
 
-    static let names = ["Days", "Weeks", "Months"], spans = ["Next 7 days", "Next 4 weeks", "Further out"], stops = [7, 4, 5]
+    static let names = [tr("Days"), tr("Weeks"), tr("Months")], spans = [tr("Next 7 days"), tr("Next 4 weeks"), tr("Further out")], stops = [7, 4, 5]
 
     var loaded: Bool
     var items: [Item] = []
@@ -85,9 +85,9 @@ struct Wire {
             items.append(Item(row: row, at: at, far: far, view: place.0, stop: place.1, fresh: fresh, late: max(0, -until(row.day))))
         }
         if let next = snapshot.rows.filter({ ($0.kind == .holiday || $0.kind == .school) && $0.last >= today }).min(by: { $0.date < $1.date }) {
-            holiday = next.what + " " + (until(next.date) <= 0 ? "now" : Wire.far(until(next.date)))
+            holiday = next.what + " " + (until(next.date) <= 0 ? tr("now") : Wire.far(until(next.date)))
         }
-        if now.timeIntervalSince(snapshot.generated) > 2 * 86400 { stale = "From " + Wire.short(snapshot.generated) }
+        if now.timeIntervalSince(snapshot.generated) > 2 * 86400 { stale = tr("From ") + Wire.short(snapshot.generated) }
     }
 
     var open: [Item] { items.filter(\.open).sorted { ($0.at, $0.far) < ($1.at, $1.far) } }
@@ -95,7 +95,7 @@ struct Wire {
     var left: [Bool] { (0..<3).map { k in items.contains { $0.open && $0.view == k } } }
     /// The range the first thing that needs you is in.
     var home: Int { open.first?.view ?? 0 }
-    var head: String { !loaded ? "Berry" : open.isEmpty ? "All clear" : open.count == 1 ? "1 needs you" : "\(open.count) need you" }
+    var head: String { !loaded ? "Berry" : open.isEmpty ? tr("All clear") : open.count == 1 ? tr("1 needs you") : tr("{1} need you", open.count) }
 
     /// What needs you comes first, and what you took care of today keeps its place there.
     /// Then what is planned and what was taken care of before, by the day.
@@ -143,36 +143,36 @@ struct Wire {
         // What is yours goes before what is somebody else's: "you pick up" before "Alex goes".
         let yours = [row.who, row.fetch].compactMap { $0 }.first { $0.hasPrefix("you") } ?? row.who
         if item.far > 0 { return [brief(item)] + (yours.map { [$0] } ?? []) }
-        if times.isEmpty { return ["Today"] }
-        if row.date <= now { return [times.count > 1 ? "Until " + times[1] : "Now"] + ((row.fetch ?? row.who).map { [$0] } ?? []) }
+        if times.isEmpty { return [tr("Today")] }
+        if row.date <= now { return [times.count > 1 ? tr("Until ") + times[1] : tr("Now")] + ((row.fetch ?? row.who).map { [$0] } ?? []) }
         return [row.time] + (yours.map { [$0] } ?? [])
     }
 
     // MARK: Words
 
-    static func far(_ n: Int) -> String { n == 0 ? "today" : n == 1 ? "tomorrow" : n > 20 ? "in \(Int((Double(n) / 7).rounded())) weeks" : "in \(n) days" }
+    static func far(_ n: Int) -> String { n == 0 ? tr("today") : n == 1 ? tr("tomorrow") : n > 20 ? tr("in {1} weeks", Int((Double(n) / 7).rounded())) : tr("in {1} days", n) }
     static func short(_ date: Date) -> String { date.formatted(.dateTime.day().month(.abbreviated)) }
 
     private func name(_ item: Item) -> String {
         item.far > 1 ? item.row.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)).replacingOccurrences(of: ",", with: "")
-            : item.far == 1 ? "Tomorrow" : item.far < 0 ? "Now" : "Today"
+            : item.far == 1 ? tr("Tomorrow") : item.far < 0 ? tr("Now") : tr("Today")
     }
 
     /// The second line of a row: the day, and the time or how far off it is.
     func line(_ item: Item) -> String {
         let day = name(item)
-        if item.need && item.row.isDone { return (item.row.skipped ? "Not needed" : "Done") + " · " + day }
-        if item.far < 0 { return calendar.startOfDay(for: item.row.last) > today ? "Now · until " + Wire.short(item.row.last) : "Now" }
+        if item.need && item.row.isDone { return (item.row.skipped ? tr("Not needed") : tr("Done")) + " · " + day }
+        if item.far < 0 { return calendar.startOfDay(for: item.row.last) > today ? tr("Now · until ") + Wire.short(item.row.last) : tr("Now") }
         if !item.row.time.isEmpty && item.far < 7 { return day + " · " + item.row.time }
         return item.far > 1 ? day + " · " + Wire.far(item.far) : day
     }
 
     /// The same, for where there is little room.
     func brief(_ item: Item) -> String {
-        if item.need && item.row.isDone { return item.row.skipped ? "Not needed" : "Done" }
+        if item.need && item.row.isDone { return item.row.skipped ? tr("Not needed") : tr("Done") }
         let start = item.row.time.split(separator: "–").first.map(String.init) ?? ""
         if !start.isEmpty && item.far > 0 && item.far < 7 { return item.row.date.formatted(.dateTime.weekday(.abbreviated)) + " · " + start }
-        if !start.isEmpty && item.far == 0 { return "Today · " + start }
+        if !start.isEmpty && item.far == 0 { return tr("Today · ") + start }
         return name(item)
     }
 }
@@ -323,7 +323,7 @@ struct WireView: View {
     private var list: [Wire.Item] { wire.list(view) }
     /// With nothing to show: two calm lines.
     private var calm: (String, String)? {
-        !wire.loaded ? ("Open Berry", "Nothing yet") : list.isEmpty ? ("Nothing planned", Wire.spans[view]) : nil
+        !wire.loaded ? (tr("Open Berry"), tr("Nothing yet")) : list.isEmpty ? (tr("Nothing planned"), Wire.spans[view]) : nil
     }
 
     var body: some View {
@@ -357,7 +357,7 @@ struct WireView: View {
         #if RADAR_WIDGET
         return Button(intent: TurnRing(small: size == .small)) { face }
             .buttonStyle(.plain)
-            .accessibilityLabel("Turn the ring. Now: \(Wire.names[view])")
+            .accessibilityLabel(tr("Turn the ring. Now: {1}", Wire.names[view]))
         #else
         return face
         #endif
@@ -378,7 +378,7 @@ struct WireView: View {
             #if RADAR_WIDGET
             Button(intent: PullBerry(id: item.id)) { face }
                 .buttonStyle(.plain)
-                .accessibilityLabel(item.row.isDone ? "Not done yet, \(item.row.what)" : "Done, \(item.row.what)")
+                .accessibilityLabel(item.row.isDone ? tr("Not done yet, {1}", item.row.what) : tr("Done, {1}", item.row.what))
             #else
             face
             #endif
@@ -421,7 +421,7 @@ struct WireView: View {
     private func more(_ n: Int, _ height: Double) -> some View {
         HStack(spacing: 8) {
             Circle().fill(look.ink.opacity(0.55)).frame(width: 4, height: 4).frame(width: 32, height: 40)
-            text("And \(n) more", 13, gray: true).frame(maxWidth: .infinity, alignment: .leading)
+            text(tr("And {1} more", n), 13, gray: true).frame(maxWidth: .infinity, alignment: .leading)
         }
         .frame(height: height)
     }
@@ -440,7 +440,7 @@ struct WireView: View {
         WireLine(from: CGPoint(x: 29.6, y: 0), to: CGPoint(x: 29.6, y: hollow ? 85 : 92)).stroke(look.ink, lineWidth: 1.25)
         VStack(alignment: .leading, spacing: 0) {
             text(wire.loaded ? "\(wire.open.count)" : "–", 28, .bold).frame(height: 32).contentTransition(.numericText()).widgetAccentable()
-            text(wire.open.count == 1 ? "needs you" : "need you", 13, gray: true).minimumScaleFactor(0.8)
+            text(wire.open.count == 1 ? tr("needs you") : tr("need you"), 13, gray: true).minimumScaleFactor(0.8)
         }
         .frame(width: w - 46 - 62, height: 48, alignment: .topLeading)
         .offset(x: 46, y: 16)

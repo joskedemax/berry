@@ -283,7 +283,7 @@ struct StandFace: View {
         if let berry { return (berry.title, wire.brief(berry)) }
         if let next { return (next.row.what, when(next)) }
         if let berry = wire.open.first { return (berry.title, wire.brief(berry)) }
-        return wire.loaded ? ("All clear", wire.holiday) : ("Open Berry", "Nothing yet")
+        return wire.loaded ? (tr("All clear"), wire.holiday) : (tr("Open Berry"), tr("Nothing yet"))
     }
 
     private func lines(_ title: String, _ fact: String, _ look: StandLook) -> some View {
@@ -311,7 +311,7 @@ struct StandFace: View {
         } else if wire.loaded, wire.open.isEmpty, wire.next != nil {
             HStack(alignment: .top, spacing: 0) {
                 Circle().stroke(look.ink, lineWidth: 1.5).frame(width: 12.5, height: 12.5).frame(width: 32, height: 40).offset(y: -11)
-                lines("All clear", wire.holiday, look)
+                lines(tr("All clear"), wire.holiday, look)
             }
         }
     }
@@ -321,7 +321,7 @@ struct StandFace: View {
         #if RADAR_WIDGET
         Button(intent: PullBerry(id: item.id)) { face }
             .buttonStyle(.plain)
-            .accessibilityLabel("Done, \(item.row.what)")
+            .accessibilityLabel(tr("Done, {1}", item.row.what))
         #else
         face
         #endif

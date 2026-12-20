@@ -18,13 +18,13 @@ enum Thinker {
         if #available(iOS 26.0, *) {
             switch SystemLanguageModel.default.availability {
             case .available: return .ready
-            case .unavailable(.appleIntelligenceNotEnabled): return .away("Apple Intelligence is off")
-            case .unavailable(.modelNotReady): return .away("Still loading")
-            case .unavailable: return .away("Not on this phone")
+            case .unavailable(.appleIntelligenceNotEnabled): return .away(tr("Apple Intelligence is off"))
+            case .unavailable(.modelNotReady): return .away(tr("Still loading"))
+            case .unavailable: return .away(tr("Not on this phone"))
             }
         }
         #endif
-        return .away("Not on this phone")
+        return .away(tr("Not on this phone"))
     }
 
     /// What to arrange before the event. Nil when the model could not be asked; an empty list when

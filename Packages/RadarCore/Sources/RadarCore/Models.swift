@@ -93,7 +93,7 @@ public struct KidItem: Codable, Hashable, Identifiable, Sendable {
 
     public static func clock(_ minutes: Int) -> String { String(format: "%d:%02d", minutes / 60, minutes % 60) }
     /// "16:45", or "16:45 to 18:00" with an end.
-    public var times: String { ends.map { "\(KidItem.clock(starts)) to \(KidItem.clock($0))" } ?? KidItem.clock(starts) }
+    public var times: String { ends.map { tr("{1} to {2}", KidItem.clock(starts), KidItem.clock($0)) } ?? KidItem.clock(starts) }
 }
 
 public enum HolidayStatus: String, Codable, CaseIterable, Sendable {
@@ -241,7 +241,7 @@ public struct Settings: Codable, Hashable, Sendable {
     public var solo: Bool { alone && partnerName.trimmingCharacters(in: .whitespaces).isEmpty }
 
     /// The school holidays of Flanders: all the app knew before it asked where you live.
-    public static let flanders = (country: "BE", region: "|BE-NL", place: "Flanders")
+    public static let flanders = (country: "BE", region: "|BE-NL", place: tr("Flanders"))
 
     /// What was saved before a setting existed still opens: the setting starts at its usual value.
     public init(from decoder: Decoder) throws {

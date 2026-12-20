@@ -38,7 +38,7 @@ final class CalendarService {
             guard let start = event.startDate, let end = event.endDate, event.status != .canceled else { return nil }
             // Repeating events share one identifier, so the start time is part of the id.
             let id = "\(event.calendarItemIdentifier)|\(Int(start.timeIntervalSince1970))"
-            return CalEvent(id: id, title: event.title ?? "Untitled", start: start, end: end,
+            return CalEvent(id: id, title: event.title ?? tr("Untitled"), start: start, end: end,
                             isAllDay: event.isAllDay, calendarID: event.calendar.calendarIdentifier)
         }
     }

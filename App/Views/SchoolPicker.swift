@@ -30,21 +30,21 @@ struct SchoolPicker: View {
             case .rest:
                 rest
             case .countries:
-                JosList(name: "Country", items: countries.map { JosItem(id: $0, text: Self.name($0)) }, at: $at, opens: "Pick") { look(countries[$0]) }
-                Fact("Not here: read your school's calendar")
+                JosList(name: tr("Country"), items: countries.map { JosItem(id: $0, text: Self.name($0)) }, at: $at, opens: tr("Pick")) { look(countries[$0]) }
+                Fact(tr("Not here: read your school's calendar"))
             case .looking:
-                Speck("Looking")
+                Speck(tr("Looking"))
             case .places(let country, let places):
-                JosList(name: "Place", items: places.map { JosItem(id: $0.code, text: $0.name, note: $0.note) }, at: $at,
-                        row: places.contains { !$0.note.isEmpty } ? 52 : 44, told: true, opens: "Pick") { k in
+                JosList(name: tr("Place"), items: places.map { JosItem(id: $0.code, text: $0.name, note: $0.note) }, at: $at,
+                        row: places.contains { !$0.note.isEmpty } ? 52 : 44, told: true, opens: tr("Pick")) { k in
                     let place = places[k]
                     model.pickSchool(country: country, region: place.code, name: place.note.isEmpty ? place.name : "\(place.name), \(place.note)")
                     step = .rest
                 }
             case .nothing(let country):
-                JosWrong(text: "Nothing for \(Self.name(country))", note: "Pick another") { at = 0; step = .countries }
+                JosWrong(text: tr("Nothing for {1}", Self.name(country)), note: tr("Pick another")) { at = 0; step = .countries }
             case .silent(let country):
-                JosWrong(text: "No answer", note: "Try again") { look(country) }
+                JosWrong(text: tr("No answer"), note: tr("Try again")) { look(country) }
             }
         }
     }
@@ -53,19 +53,19 @@ struct SchoolPicker: View {
     private var rest: some View {
         let store = model.store, picked = !store.settings.schoolPlace.isEmpty, style = Date.FormatStyle().day().month(.abbreviated)
         let next = Array(model.engine.breaks.filter { $0.end >= Calendar.current.startOfDay(for: Date()) }.prefix(5))
-        let source = store.schoolSource == "web" ? "Looked up \((store.schoolChecked ?? Date()).formatted(style)), OpenHolidays"
-            : !next.isEmpty ? "Worked out by rule" : model.schoolAsked ? "Nothing found" : "Looking it up"
+        let source = store.schoolSource == "web" ? tr("Looked up {1}, OpenHolidays", (store.schoolChecked ?? Date()).formatted(style))
+            : !next.isEmpty ? tr("Worked out by rule") : model.schoolAsked ? tr("Nothing found") : tr("Looking it up")
         return VStack(alignment: .leading, spacing: Jos.s3) {
             if picked {
                 Fact(source)
                 ForEach(next) { rest in
                     VStack(alignment: .leading, spacing: 2) {
                         Words(rest.name, quiet: true)
-                        Fact("\(rest.start.formatted(style)) to \(rest.end.formatted(style))")
+                        Fact(tr("{1} to {2}", rest.start.formatted(style), rest.end.formatted(style)))
                     }
                 }
             }
-            JosButton(text: picked ? "Somewhere else" : "Pick where", done: "Pick it", wait: 0.3) { at = 0; step = .countries }
+            JosButton(text: picked ? tr("Somewhere else") : tr("Pick where"), done: tr("Pick it"), wait: 0.3) { at = 0; step = .countries }
         }
     }
 

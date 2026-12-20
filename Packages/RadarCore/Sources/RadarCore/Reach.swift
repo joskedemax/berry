@@ -109,50 +109,50 @@ public enum Reach {
 
     /// What you want from Claude, by the kind of thing it is.
     static let asks: [String: String] = [
-        "plan": "Help me plan it: where we could go, roughly what it costs, and what to book first.",
-        "book": "Help me book it: what to book first, and what to compare.",
-        "cover": "Help me find a way to cover it: the options, and a message I can send to ask someone.",
-        "present": "Help me pick a present. Ask who it is for and what they like, then give me a few ideas I can still get in time.",
-        "birthday": "Help me plan it: invitations, a treat for school, and what to arrange by when.",
-        "sitter": "Help me arrange a babysitter, and write a short message I can send to ask one.",
-        "daycare": "Help me work out who can be home that day, or where the kids can go.",
-        "pack": "Make me a packing list for it.",
-        "outfit": "Help me check what has to be ready: the outfit, the bag, and what to bring.",
-        "school": "Write a short note to school about it.",
-        "guests": "Help me plan what to cook, and make a shopping list.",
-        "camp": "Help me find and compare summer camps, and tell me when sign-up opens.",
-        "ids": "Tell me how to check and renew our ID cards and passports, the kids' too, and how long it takes.",
-        "seasons": "Make me a short list of what to check and buy.",
-        "feasts": "Help me plan it: presents, food, and what to arrange by when.",
-        "partner": "Give me a few ideas that are more than flowers, and help me arrange one.",
-        "schoolyear": "Make me a checklist for it.",
-        "signup": "Help me list what to sign up for, and when sign-up opens.",
+        "plan": tr("Help me plan it: where we could go, roughly what it costs, and what to book first."),
+        "book": tr("Help me book it: what to book first, and what to compare."),
+        "cover": tr("Help me find a way to cover it: the options, and a message I can send to ask someone."),
+        "present": tr("Help me pick a present. Ask who it is for and what they like, then give me a few ideas I can still get in time."),
+        "birthday": tr("Help me plan it: invitations, a treat for school, and what to arrange by when."),
+        "sitter": tr("Help me arrange a babysitter, and write a short message I can send to ask one."),
+        "daycare": tr("Help me work out who can be home that day, or where the kids can go."),
+        "pack": tr("Make me a packing list for it."),
+        "outfit": tr("Help me check what has to be ready: the outfit, the bag, and what to bring."),
+        "school": tr("Write a short note to school about it."),
+        "guests": tr("Help me plan what to cook, and make a shopping list."),
+        "camp": tr("Help me find and compare summer camps, and tell me when sign-up opens."),
+        "ids": tr("Tell me how to check and renew our ID cards and passports, the kids' too, and how long it takes."),
+        "seasons": tr("Make me a short list of what to check and buy."),
+        "feasts": tr("Help me plan it: presents, food, and what to arrange by when."),
+        "partner": tr("Give me a few ideas that are more than flowers, and help me arrange one."),
+        "schoolyear": tr("Make me a checklist for it."),
+        "signup": tr("Help me list what to sign up for, and when sign-up opens."),
     ]
 
     /// The question, written so Claude can start without Berry: the thing, what you want, and what is around it.
     public static func question(_ matter: Matter, calendar: Calendar = .current) -> String {
-        let today = matter.today.formatted(Date.FormatStyle(locale: Tongue.english.locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.wide).day().month(.wide).year())
-        var lines = ["This is from Berry, the planner I keep for our family. Help me with one thing on it.", ""]
-        lines.append("The thing: \(matter.what) (\(matter.about)).")
-        lines.append("What I want: " + (asks[matter.kind] ?? "Help me get this done: break it into steps, and do what you can now."))
+        let today = matter.today.formatted(Date.FormatStyle(locale: (Lang.dutch ? Tongue.dutch : Tongue.english).locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.wide).day().month(.wide).year())
+        var lines = [tr("This is from Berry, the planner I keep for our family. Help me with one thing on it."), ""]
+        lines.append(tr("The thing: {1} ({2}).", matter.what, matter.about))
+        lines.append(tr("What I want: ") + (asks[matter.kind] ?? tr("Help me get this done: break it into steps, and do what you can now.")))
         lines.append("")
-        var home = "Today is \(today)."
-        if !matter.country.isEmpty { home += " We live in \(matter.country)." }
-        if !matter.partner.isEmpty { home += " My partner is \(matter.partner)." }
-        if matter.kids.count == 1 { home += " Our kid is \(matter.kids[0])." }
-        if matter.kids.count > 1 { home += " Our kids are \(matter.kids.dropLast().joined(separator: ", ")) and \(matter.kids[matter.kids.count - 1])." }
+        var home = tr("Today is {1}.", today)
+        if !matter.country.isEmpty { home += tr(" We live in {1}.", matter.country) }
+        if !matter.partner.isEmpty { home += tr(" My partner is {1}.", matter.partner) }
+        if matter.kids.count == 1 { home += tr(" Our kid is {1}.", matter.kids[0]) }
+        if matter.kids.count > 1 { home += tr(" Our kids are {1} and {2}.", matter.kids.dropLast().joined(separator: ", "), matter.kids[matter.kids.count - 1]) }
         lines.append(home)
         func some(_ title: String, _ all: [String], _ most: Int) {
             guard !all.isEmpty else { return }
             lines.append("")
             lines.append(title)
             lines += all.prefix(most).map { "- " + $0 }
-            if all.count > most { lines.append("- and \(all.count - most) more") }
+            if all.count > most { lines.append(tr("- and {1} more", all.count - most)) }
         }
-        some("Planned in the days ahead:", matter.planned, 10)
-        some("Also still open in Berry:", matter.open, 12)
+        some(tr("Planned in the days ahead:"), matter.planned, 10)
+        some(tr("Also still open in Berry:"), matter.open, 12)
         lines.append("")
-        lines.append("Ask me first what you need to know, then help me get it done.")
+        lines.append(tr("Ask me first what you need to know, then help me get it done."))
         return lines.joined(separator: "\n")
     }
 
@@ -183,9 +183,9 @@ public enum Reach {
         /// The question stands in the box when it opens. Otherwise it is copied, and you paste it.
         public var carries: Bool { filled != nil }
         /// What the dial calls it, and what pulling the cord does.
-        public var ask: String { opens ? "Ask \(name)" : "Ask an assistant" }
+        public var ask: String { opens ? tr("Ask {1}", name) : tr("Ask an assistant") }
         public var note: String {
-            carries ? "The question is ready, you send it" : opens ? "The question is copied, you paste it" : "Your phone asks which app"
+            carries ? tr("The question is ready, you send it") : opens ? tr("The question is copied, you paste it") : tr("Your phone asks which app")
         }
         /// What to open for a question. Nothing: there is no app to open.
         public func link(_ question: String) -> URL? {
@@ -205,7 +205,7 @@ public enum Reach {
         Assistant(id: "perplexity", name: "Perplexity", base: "https://www.perplexity.ai/"),
         Assistant(id: "grok", name: "Grok", base: "https://grok.com/"),
         Assistant(id: "lechat", name: "Le Chat", base: "https://chat.mistral.ai/chat"),
-        Assistant(id: "other", name: "Another one"),
+        Assistant(id: "other", name: tr("Another one")),
     ]
 
     public static func assistant(_ id: String) -> Assistant { assistants.first { $0.id == id } ?? assistants[0] }
@@ -269,10 +269,10 @@ public enum Reach {
     }
 
     public static let messengers: [Messenger] = [
-        Messenger(id: "whatsapp", name: "WhatsApp", note: "A draft in WhatsApp, you send it"),
-        Messenger(id: "messages", name: "Messages", note: "A draft in Messages, you send it"),
-        Messenger(id: "telegram", name: "Telegram", note: "A draft in Telegram, you pick the chat"),
-        Messenger(id: "other", name: "Another one", note: "Your phone asks which app"),
+        Messenger(id: "whatsapp", name: "WhatsApp", note: tr("A draft in WhatsApp, you send it")),
+        Messenger(id: "messages", name: tr("Messages"), note: tr("A draft in Messages, you send it")),
+        Messenger(id: "telegram", name: "Telegram", note: tr("A draft in Telegram, you pick the chat")),
+        Messenger(id: "other", name: tr("Another one"), note: tr("Your phone asks which app")),
     ]
 
     public static func messenger(_ id: String) -> Messenger { messengers.first { $0.id == id } ?? messengers[0] }

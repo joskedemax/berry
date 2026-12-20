@@ -48,6 +48,7 @@ flows() {   # flows <tall|open> [one test]
 
 touch_tests() {
     [ -f /tmp/radar-school/school-scan.pdf ] || swift tools/schoolpdf.swift /tmp/radar-school > /dev/null 2>&1
+    [ -f /tmp/radar-school/school-scan.pdf ] || { echo "the example school calendar could not be made"; bad=1; }
     ui touch "$tall" -only-testing:FamilyRadarUITests/TouchTests
 }
 

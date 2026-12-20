@@ -93,21 +93,21 @@ public enum Think {
     public static let horizon = 160
 
     public static let rules: [ThinkRule] = [
-        ThinkRule(id: "present", name: "Presents", note: "parties, birthdays"),
-        ThinkRule(id: "birthday", name: "Kids' birthdays", note: "invitations, treat"),
-        ThinkRule(id: "sitter", name: "Babysitter", note: "evenings out"),
-        ThinkRule(id: "daycare", name: "Days without school", note: "who is home"),
-        ThinkRule(id: "pack", name: "Bags", note: "outings, camps"),
-        ThinkRule(id: "outfit", name: "Shows and matches", note: "outfit, sports bag"),
-        ThinkRule(id: "school", name: "Tell school", note: "appointments"),
-        ThinkRule(id: "guests", name: "Guests", note: "groceries"),
-        ThinkRule(id: "camp", name: "Summer camp", note: "sign up"),
-        ThinkRule(id: "ids", name: "ID cards", note: "before a holiday"),
-        ThinkRule(id: "seasons", name: "Shoes and coats", note: "spring, autumn"),
-        ThinkRule(id: "feasts", name: "Feast days", note: "presents in time"),
-        ThinkRule(id: "partner", name: "Your partner", note: "Valentine, Mother's Day"),
-        ThinkRule(id: "schoolyear", name: "School year", note: "supplies, teachers"),
-        ThinkRule(id: "signup", name: "Hobbies", note: "sign up in June"),
+        ThinkRule(id: "present", name: tr("Presents"), note: tr("parties, birthdays")),
+        ThinkRule(id: "birthday", name: tr("Kids' birthdays"), note: tr("invitations, treat")),
+        ThinkRule(id: "sitter", name: tr("Babysitter"), note: tr("evenings out")),
+        ThinkRule(id: "daycare", name: tr("Days without school"), note: tr("who is home")),
+        ThinkRule(id: "pack", name: tr("Bags"), note: tr("outings, camps")),
+        ThinkRule(id: "outfit", name: tr("Shows and matches"), note: tr("outfit, sports bag")),
+        ThinkRule(id: "school", name: tr("Tell school"), note: tr("appointments")),
+        ThinkRule(id: "guests", name: tr("Guests"), note: tr("groceries")),
+        ThinkRule(id: "camp", name: tr("Summer camp"), note: tr("sign up")),
+        ThinkRule(id: "ids", name: tr("ID cards"), note: tr("before a holiday")),
+        ThinkRule(id: "seasons", name: tr("Shoes and coats"), note: tr("spring, autumn")),
+        ThinkRule(id: "feasts", name: tr("Feast days"), note: tr("presents in time")),
+        ThinkRule(id: "partner", name: tr("Your partner"), note: tr("Valentine, Mother's Day")),
+        ThinkRule(id: "schoolyear", name: tr("School year"), note: tr("supplies, teachers")),
+        ThinkRule(id: "signup", name: tr("Hobbies"), note: tr("sign up in June")),
     ]
 
     static let party = #"\b(party|feest|feestje|fuif|\w+feest|\w+feestje)\b"#
@@ -163,42 +163,42 @@ extension RadarEngine {
             [make(rule, event.id + part, event.start, lead, what, about, done, skip)]
         }
         func own(_ kid: String) -> [Thought] {
-            one("birthday", 21, "Invitations for \(kid)", "Invitations are out", "No party this time", "|invite")
-                + one("birthday", 14, "A present for \(kid)", "The present is ready", "No present needed", "|present")
-                + one("birthday", 2, "A treat for \(kid)'s class", "The treat is ready", "No treat needed", "|treat")
+            one("birthday", 21, tr("Invitations for {1}", kid), tr("Invitations are out"), tr("No party this time"), "|invite")
+                + one("birthday", 14, tr("A present for {1}", kid), tr("The present is ready"), tr("No present needed"), "|present")
+                + one("birthday", 2, tr("A treat for {1}'s class", kid), tr("The treat is ready"), tr("No treat needed"), "|treat")
         }
 
         if Think.has(title, Think.freeDay) {
-            return one("daycare", 14, "Who minds the kids?", "The kids are covered", "Somebody is home")
+            return one("daycare", 14, tr("Who minds the kids?"), tr("The kids are covered"), tr("Somebody is home"))
         }
         if Think.has(title, Think.guests) {
-            return one("guests", 2, "Groceries for the guests", "The shopping is done", "Nothing to buy")
+            return one("guests", 2, tr("Groceries for the guests"), tr("The shopping is done"), tr("Nothing to buy"))
         }
         if Think.has(title, Think.celebration) {
-            return one("present", 10, "A present to bring", "The present is ready", "No present needed")
+            return one("present", 10, tr("A present to bring"), tr("The present is ready"), tr("No present needed"))
         }
         if Think.has(title, Think.show) {
-            return one("outfit", 3, "An outfit for the show", "The outfit is ready", "No outfit needed")
+            return one("outfit", 3, tr("An outfit for the show"), tr("The outfit is ready"), tr("No outfit needed"))
         }
         if Think.has(title, Think.match) {
-            return one("outfit", 1, "Pack the sports bag", "The bag is packed", "Nothing to pack")
+            return one("outfit", 1, tr("Pack the sports bag"), tr("The bag is packed"), tr("Nothing to pack"))
         }
         if Think.has(title, Think.party) {
             if let kid, Think.has(title, Think.turns), !Think.has(title, Think.elsewhere) { return own(kid) }
-            return one("present", 2, "A present for the party", "The present is ready", "No present needed")
+            return one("present", 2, tr("A present for the party"), tr("The present is ready"), tr("No present needed"))
         }
         if Think.has(title, Think.turns) {
             if let kid { return own(kid) }
             if !partner.isEmpty, names(title, [partner]) != nil {
-                return one("present", 14, "A present for \(partner)", "The present is ready", "No present needed")
+                return one("present", 14, tr("A present for {1}", partner), tr("The present is ready"), tr("No present needed"))
             }
-            return one("present", 7, "A present for the birthday", "The present is ready", "No present needed")
+            return one("present", 7, tr("A present for the birthday"), tr("The present is ready"), tr("No present needed"))
         }
         if Think.has(title, Think.nights) {
-            return one("pack", 3, "Pack the bag", "The bag is packed", "Nothing to pack")
+            return one("pack", 3, tr("Pack the bag"), tr("The bag is packed"), tr("Nothing to pack"))
         }
         if Think.has(title, Think.outing) {
-            return one("pack", 1, "Pack the bag", "The bag is packed", "Nothing to pack")
+            return one("pack", 1, tr("Pack the bag"), tr("The bag is packed"), tr("Nothing to pack"))
         }
         if Think.has(title, Think.doctor) {
             guard !event.isAllDay, !isDuringHoliday(event.start) else { return [] }
@@ -206,12 +206,12 @@ extension RadarEngine {
             let minutes = calendar.component(.hour, from: event.start) * 60 + calendar.component(.minute, from: event.start)
             // School runs from half past eight to half past three, and on Wednesday until noon.
             let inSchool = (2...6).contains(weekday) && minutes >= 8 * 60 + 30 && minutes < (weekday == 4 ? 12 * 60 : 15 * 60 + 30)
-            return inSchool ? one("school", 2, "Tell school", "School knows", "No need to tell") : []
+            return inSchool ? one("school", 2, tr("Tell school"), tr("School knows"), tr("No need to tell")) : []
         }
         // An evening out for the two of you.
         let hour = calendar.component(.hour, from: event.start)
         if !event.isAllDay, hour >= 18, kid == nil, !kids.isEmpty, !Think.has(title, Think.withKids) {
-            return one("sitter", 14, "A babysitter", "The babysitter is asked", "No babysitter needed")
+            return one("sitter", 14, tr("A babysitter"), tr("The babysitter is asked"), tr("No babysitter needed"))
         }
         return []
     }
@@ -253,44 +253,44 @@ extension RadarEngine {
             let stamp = "\(key)|\(calendar.component(.year, from: date))"
             out.append(make(rule, stamp, date, lead, what, "\(name), \(relative(date))", done, skip))
         }
-        add("feasts", "christmas", next(12, 25), 21, "Christmas presents", "Christmas", "The presents are ready", "No presents this year")
+        add("feasts", "christmas", next(12, 25), 21, tr("Christmas presents"), tr("Christmas"), tr("The presents are ready"), tr("No presents this year"))
         if !partner.isEmpty {
-            add("partner", "valentine", next(2, 14), 5, "Something for \(partner)", "Valentine", "It is ready", "Not this year")
+            add("partner", "valentine", next(2, 14), 5, tr("Something for {1}", partner), tr("Valentine"), tr("It is ready"), tr("Not this year"))
         }
         guard kids else { return out }
         // Sinterklaas comes where he is known.
         if ["BE", "NL", "LU"].contains(store.settings.country) {
-            add("feasts", "sint", next(12, 6), 21, "Presents for Sinterklaas", "Sinterklaas", "The presents are ready", "No presents this year")
+            add("feasts", "sint", next(12, 6), 21, tr("Presents for Sinterklaas"), tr("Sinterklaas"), tr("The presents are ready"), tr("No presents this year"))
         }
         if !partner.isEmpty {
-            add("partner", "mothers", mothersDay, 7, "Something for Mother's Day", "Mother's Day", "It is ready", "Not this year")
+            add("partner", "mothers", mothersDay, 7, tr("Something for Mother's Day"), tr("Mother's Day"), tr("It is ready"), tr("Not this year"))
         }
-        add("seasons", "spring", next(4, 1), 14, "Do the summer shoes fit?", "Warmer days", "Shoes are sorted", "They still fit")
-        add("seasons", "autumn", next(10, 15), 14, "Do the winter coats fit?", "Colder days", "Coats are sorted", "They still fit")
-        add("schoolyear", "start", next(9, 1), 14, "School supplies", "School starts", "The bags are ready", "Nothing needed")
-        add("schoolyear", "end", next(6, 30), 10, "A present for the teachers", "Last day of school", "The presents are ready", "No presents this year")
-        add("signup", "hobbies", next(6, 15), 14, "Sign up for next year's hobbies", "Clubs fill up", "Everybody is signed up", "Nothing to sign up for")
+        add("seasons", "spring", next(4, 1), 14, tr("Do the summer shoes fit?"), tr("Warmer days"), tr("Shoes are sorted"), tr("They still fit"))
+        add("seasons", "autumn", next(10, 15), 14, tr("Do the winter coats fit?"), tr("Colder days"), tr("Coats are sorted"), tr("They still fit"))
+        add("schoolyear", "start", next(9, 1), 14, tr("School supplies"), tr("School starts"), tr("The bags are ready"), tr("Nothing needed"))
+        add("schoolyear", "end", next(6, 30), 10, tr("A present for the teachers"), tr("Last day of school"), tr("The presents are ready"), tr("No presents this year"))
+        add("signup", "hobbies", next(6, 15), 14, tr("Sign up for next year's hobbies"), tr("Clubs fill up"), tr("Everybody is signed up"), tr("Nothing to sign up for"))
         return out
     }
 
     private var holidayThoughts: [Thought] {
         var out: [Thought] = []
         for holiday in store.holidays where holiday.start > now {
-            let name = holiday.name.isEmpty ? "The holiday" : holiday.name, about = "\(name), \(relative(holiday.start))"
+            let name = holiday.name.isEmpty ? tr("The holiday") : holiday.name, about = "\(name), \(relative(holiday.start))"
             let days = (calendar.dateComponents([.day], from: holiday.start, to: holiday.end).day ?? 0) + 1
             if days > 28, !store.kidItems.isEmpty {
-                out.append(make("camp", "\(calendar.component(.year, from: holiday.start))", holiday.start, 112, "Sign up for summer camp", about, "Summer camp is settled", "No camp this summer"))
+                out.append(make("camp", "\(calendar.component(.year, from: holiday.start))", holiday.start, 112, tr("Sign up for summer camp"), about, tr("Summer camp is settled"), tr("No camp this summer")))
             }
             if holiday.status == .decided || holiday.status == .booked {
-                out.append(make("ids", holiday.id.uuidString, holiday.start, 42, "Are the ID cards still valid?", about, "The cards are fine", "No cards needed"))
+                out.append(make("ids", holiday.id.uuidString, holiday.start, 42, tr("Are the ID cards still valid?"), about, tr("The cards are fine"), tr("No cards needed")))
             }
         }
         // The summer holiday the app knows by itself asks the same, once a summer.
         for rest in looseBreaks where rest.start > now && !store.kidItems.isEmpty {
             let days = (calendar.dateComponents([.day], from: rest.start, to: rest.end).day ?? 0) + 1
             guard days > 28 else { continue }
-            out.append(make("camp", "\(calendar.component(.year, from: rest.start))", rest.start, 112, "Sign up for summer camp",
-                            "\(rest.name), \(relative(rest.start))", "Summer camp is settled", "No camp this summer"))
+            out.append(make("camp", "\(calendar.component(.year, from: rest.start))", rest.start, 112, tr("Sign up for summer camp"),
+                            "\(rest.name), \(relative(rest.start))", tr("Summer camp is settled"), tr("No camp this summer")))
         }
         return out
     }

@@ -24,7 +24,7 @@ final class FlowTests: XCTestCase {
 
     private func start(_ arguments: [String]) {
         continueAfterFailure = false
-        app.launchArguments = ["-demo"] + arguments
+        app.launchArguments = ["-demo", "-AppleLanguages", "(en)"] + arguments
         app.launch()
         wait(2)
         screen = app.windows.firstMatch.frame.size
@@ -779,6 +779,29 @@ final class FlowTests: XCTestCase {
         press("Later")
         wait(1.8)
         XCTAssertTrue(button("Next thing").waitForExistence(timeout: 4))
+    }
+
+    /// A look around with a family that is not yours, from the first questions, and back out under Set up.
+    func testExampleFamily() throws {
+        start(["-first", "YES"])
+        XCTAssertFalse(button("Next thing").exists, "the first questions stand there")
+        press("Example family")
+        wait(2.2)
+        shot("example-1-radar")
+        XCTAssertTrue(button("Next thing").waitForExistence(timeout: 4), "the day of the example family hangs there")
+        let berries = app.otherElements["What needs you"].buttons.matching(NSPredicate(format: "value == %@", "To do"))
+        XCTAssertTrue(berries.firstMatch.waitForExistence(timeout: 5), "with berries on it")
+        press(button("Menu"), "the sun of the menu")
+        wait(0.6)
+        press(app.otherElements["Places"].buttons["Set up"], "the stop of Set up")
+        wait(2.6)
+        shot("example-2-setup")
+        XCTAssertTrue(text(holding: "Example family").exists, "the page says whose it is")
+        press("Leave the example")
+        wait(2.6)
+        shot("example-3-left")
+        XCTAssertFalse(text(holding: "Example family").exists, "what is yours is back")
+        XCTAssertFalse(button("Leave the example").exists)
     }
 
     // MARK: A tool, not a test

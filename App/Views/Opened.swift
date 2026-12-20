@@ -120,7 +120,7 @@ struct Fields: View {
                 .accessibilityHidden(true)
             }
             .onPreferenceChange(GapKey.self) { gap = $0 }
-            if let done { JosButton(text: "Done", done: "Saved", wait: 0.35, action: done) }
+            if let done { JosButton(text: tr("Done"), done: tr("Saved"), wait: 0.35, action: done) }
         }
         .animation(still ? nil : .interpolatingSpring(stiffness: 170, damping: 26), value: gap)
         .animation(still ? nil : .interpolatingSpring(stiffness: 170, damping: 26), value: k)
@@ -280,7 +280,7 @@ private func range(_ start: Date, _ end: Date) -> String {
     let last = end.addingTimeInterval(-1)
     let style = Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated)
     if Calendar.current.isDate(start, inSameDayAs: last) { return start.formatted(style) }
-    return "\(start.formatted(style)) to \(last.formatted(style))"
+    return tr("{1} to {2}", start.formatted(style), last.formatted(style))
 }
 
 struct TripOpen: View {
@@ -298,17 +298,17 @@ struct TripOpen: View {
                     Words(trip.title, .say).lineLimit(2).minimumScaleFactor(0.7)
                     Fact(range(trip.start, trip.end))
                 }
-                JosSwitch(look: .cord, text: model.store.settings.partnerName, words: ("Knows", "Not told"),
+                JosSwitch(look: .cord, text: model.store.settings.partnerName, words: (tr("Knows"), tr("Not told")),
                           on: Binding(get: { trip.told }, set: { model.setTold($0, trip: trip.id) }))
                 if !clashes.isEmpty {
-                    JosTicks(name: "Clashes", items: clashes.map {
+                    JosTicks(name: tr("Clashes"), items: clashes.map {
                         JosTick(id: $0.id, text: $0.title, note: $0.date.formatted(.dateTime.weekday(.abbreviated).day().month(.abbreviated)), done: $0.handled)
                     }) { tick, done in
                         if let clash = clashes.first(where: { $0.id == tick.id }) { model.setHandled(done, conflict: clash, trip: trip.id) }
                     }
                 }
-                JosButton(text: "Send word", done: "Ready", wait: 0.5) { sharing = true }
-                JosButton(text: "Not a trip", done: "Gone", wait: 0.8) {
+                JosButton(text: tr("Send word"), done: tr("Ready"), wait: 0.5) { sharing = true }
+                JosButton(text: tr("Not a trip"), done: tr("Gone"), wait: 0.8) {
                     model.setIsTrip(false, event: trip.id)
                     nav.back()
                 }
@@ -365,29 +365,29 @@ struct HolidayOpen: View {
             let h = holiday.wrappedValue, long = days(h)
             VStack(alignment: .leading, spacing: 0) {
             Fields(name: h.name, fields: [
-                JosField("name", write: holiday.name, "name"),
-                JosField("starts", h.start.formatted(.dateTime.day().month(.abbreviated).year()), "starts") {
+                JosField("name", write: holiday.name, tr("name")),
+                JosField("starts", h.start.formatted(.dateTime.day().month(.abbreviated).year()), tr("starts")) {
                     HStack(spacing: Jos.s3) {
-                        JosAmount(name: "Day", min: 1, max: 31, value: Binding(get: { Double(calendar.component(.day, from: h.start)) }, set: { move(holiday, day: Int($0)) }), unit: "day")
-                        JosAmount(name: "Month", min: 1, max: 12, value: Binding(get: { Double(calendar.component(.month, from: h.start)) }, set: { move(holiday, month: Int($0)) }),
+                        JosAmount(name: tr("Day"), min: 1, max: 31, value: Binding(get: { Double(calendar.component(.day, from: h.start)) }, set: { move(holiday, day: Int($0)) }), unit: tr("day"))
+                        JosAmount(name: tr("Month"), min: 1, max: 12, value: Binding(get: { Double(calendar.component(.month, from: h.start)) }, set: { move(holiday, month: Int($0)) }),
                                   unit: String(calendar.component(.year, from: h.start)), format: { calendar.shortMonthSymbols[Int($0.rounded()) - 1] })
                     }
                 },
-                JosField("long", "\(long) days", "long") {
-                    JosAmount(name: "Days long", min: 1, max: 70, value: Binding(get: { Double(min(70, long)) }, set: {
+                JosField("long", tr("{1} days", long), tr("long")) {
+                    JosAmount(name: tr("Days long"), min: 1, max: 70, value: Binding(get: { Double(min(70, long)) }, set: {
                         holiday.wrappedValue.end = calendar.date(byAdding: .day, value: Int($0) - 1, to: calendar.startOfDay(for: h.start)) ?? h.start
-                    }), unit: "days")
+                    }), unit: tr("days"))
                 },
-                JosField("status", h.status.word, "status") {
-                    JosChoice(name: "Status", options: HolidayStatus.allCases.map(\.word),
+                JosField("status", h.status.word, tr("status")) {
+                    JosChoice(name: tr("Status"), options: HolidayStatus.allCases.map(\.word),
                               at: Binding(get: { HolidayStatus.allCases.firstIndex(of: h.status) ?? 0 }, set: { holiday.wrappedValue.status = HolidayStatus.allCases[$0] }), hue: 2)
                 },
-                JosField("plan", "\(h.leadWeeks) weeks", "plan ahead") {
-                    JosAmount(name: "Weeks to plan ahead", min: 2, max: 40, value: Binding(get: { Double(h.leadWeeks) }, set: { holiday.wrappedValue.leadWeeks = Int($0) }), unit: "weeks")
+                JosField("plan", tr("{1} weeks", h.leadWeeks), tr("plan ahead")) {
+                    JosAmount(name: tr("Weeks to plan ahead"), min: 2, max: 40, value: Binding(get: { Double(h.leadWeeks) }, set: { holiday.wrappedValue.leadWeeks = Int($0) }), unit: tr("weeks"))
                 },
-                JosField("notes", write: holiday.notes, "notes"),
+                JosField("notes", write: holiday.notes, tr("notes")),
             ], fresh: h.name.isEmpty, done: { nav.back() })
-            JosButton(text: "Remove", done: "Gone", wait: 0.8) {
+            JosButton(text: tr("Remove"), done: tr("Gone"), wait: 0.8) {
                 nav.back()
                 model.store.holidays.removeAll { $0.id == id }
             }
@@ -421,46 +421,51 @@ struct SetupPlace: View {
         VStack(alignment: .leading, spacing: Jos.s5) {
             fields
             // The questions Berry started with, once more: on the string, where they were.
-            JosWord("Ask the first questions again") { model.startAgain(); nav.go(.radar) }
+            JosWord(tr("Ask the first questions again")) { model.startAgain(); nav.go(.radar) }
+            // A look around with a family that is not yours, and the way back to your own.
+            JosWord(model.example ? tr("Leave the example") : tr("Look around with an example family")) {
+                model.lookAround(!model.example)
+                nav.go(.radar)
+            }
         }
     }
 
     private var fields: some View {
         let settings = model.store.settings
-        return Fields(name: "Set up", fields: [
-            JosField("partner", write: $model.store.settings.partnerName, "partner"),
-            JosField("work", "\(settings.workCalendarIDs.count) for work", "calendars") { calendars($model.store.settings.workCalendarIDs) },
-            JosField("family", "\(settings.familyCalendarIDs.count) for family", "calendars") { calendars($model.store.settings.familyCalendarIDs) },
-            JosField("words", "\(settings.tripKeywords.count) trip words", "in a title") {
+        return Fields(name: tr("Set up"), fields: [
+            JosField("partner", write: $model.store.settings.partnerName, tr("partner")),
+            JosField("work", tr("{1} for work", settings.workCalendarIDs.count), tr("calendars")) { calendars($model.store.settings.workCalendarIDs) },
+            JosField("family", tr("{1} for family", settings.familyCalendarIDs.count), tr("calendars")) { calendars($model.store.settings.familyCalendarIDs) },
+            JosField("words", tr("{1} trip words", settings.tripKeywords.count), tr("in a title")) {
                 TripWords(text: keywords.wrappedValue) { keywords.wrappedValue = $0 }
             },
-            JosField("breaks", !settings.schoolHolidays ? "No school holidays" : settings.schoolPlace.isEmpty ? "School holidays" : settings.schoolPlace,
-                     !settings.schoolHolidays ? "" : settings.schoolPlace.isEmpty ? "pick where" : "school holidays") { breaks },
-            JosField("school", model.store.schoolDates.isEmpty ? "" : "\(model.store.schoolDates.filter(\.on).count) school dates",
-                     model.store.schoolDates.isEmpty ? "school calendar" : model.store.schoolFile) { school },
-            JosField("thinks", "\(Think.rules.count - model.store.thinking.off.count) rules", "thinks ahead") { thinks },
-            JosField("remind", settings.notificationsEnabled ? "Reminds you" : "Stays quiet", "reminders") {
+            JosField("breaks", !settings.schoolHolidays ? tr("No school holidays") : settings.schoolPlace.isEmpty ? tr("School holidays") : settings.schoolPlace,
+                     !settings.schoolHolidays ? "" : settings.schoolPlace.isEmpty ? tr("pick where") : tr("school holidays")) { breaks },
+            JosField("school", model.store.schoolDates.isEmpty ? "" : tr("{1} school dates", model.store.schoolDates.filter(\.on).count),
+                     model.store.schoolDates.isEmpty ? tr("school calendar") : model.store.schoolFile) { school },
+            JosField("thinks", tr("{1} rules", Think.rules.count - model.store.thinking.off.count), tr("thinks ahead")) { thinks },
+            JosField("remind", settings.notificationsEnabled ? tr("Reminds you") : tr("Stays quiet"), tr("reminders")) {
                 // Turned on, the phone asks once whether Berry may.
-                JosSwitch(look: .string, text: "Reminders", on: Binding(get: { settings.notificationsEnabled }, set: { on in
+                JosSwitch(look: .string, text: tr("Reminders"), on: Binding(get: { settings.notificationsEnabled }, set: { on in
                     if on { Task { await model.allowReminders() } } else { model.store.settings.notificationsEnabled = false }
                 }))
             },
-            JosField("urgent", "\(settings.tellLeadDays) days", "trip is urgent") {
-                JosAmount(name: "Days before a trip is urgent to share", min: 3, max: 90,
-                          value: Binding(get: { Double(settings.tellLeadDays) }, set: { model.store.settings.tellLeadDays = Int($0) }), unit: "days")
+            JosField("urgent", tr("{1} days", settings.tellLeadDays), tr("trip is urgent")) {
+                JosAmount(name: tr("Days before a trip is urgent to share"), min: 3, max: 90,
+                          value: Binding(get: { Double(settings.tellLeadDays) }, set: { model.store.settings.tellLeadDays = Int($0) }), unit: tr("days"))
             },
             // With a number a draft opens in the chat with them; without one the other app asks which chat.
-            JosField("phone", write: $model.store.settings.partnerPhone, "their number"),
-            JosField("writes", Reach.messenger(settings.messenger).name, "writes to them") {
-                JosList(name: "Messaging app", items: Reach.messengers.map {
-                    JosItem(id: $0.id, text: $0.name, note: $0.id == "other" ? $0.note : $0.id == "telegram" ? "A draft, you pick the chat" : "A draft, you send it")
+            JosField("phone", write: $model.store.settings.partnerPhone, tr("their number")),
+            JosField("writes", Reach.messenger(settings.messenger).name, tr("writes to them")) {
+                JosList(name: tr("Messaging app"), items: Reach.messengers.map {
+                    JosItem(id: $0.id, text: $0.name, note: $0.id == "other" ? $0.note : $0.id == "telegram" ? tr("A draft, you pick the chat") : tr("A draft, you send it"))
                 }, at: Binding(
                     get: { Reach.messengers.firstIndex { $0.id == settings.messenger } ?? 0 },
                     set: { model.store.settings.messenger = Reach.messengers[$0].id }), row: 52, told: true)
             },
-            JosField("asks", Reach.assistant(settings.assistant).name, "gets your questions") {
-                JosList(name: "Assistant", items: Reach.assistants.map {
-                    JosItem(id: $0.id, text: $0.name, note: $0.carries ? "Question ready, you send it" : $0.opens ? "Question copied, you paste it" : $0.note)
+            JosField("asks", Reach.assistant(settings.assistant).name, tr("gets your questions")) {
+                JosList(name: tr("Assistant"), items: Reach.assistants.map {
+                    JosItem(id: $0.id, text: $0.name, note: $0.carries ? tr("Question ready, you send it") : $0.opens ? tr("Question copied, you paste it") : $0.note)
                 }, at: Binding(
                     get: { Reach.assistants.firstIndex { $0.id == settings.assistant } ?? 0 },
                     set: { model.store.settings.assistant = Reach.assistants[$0].id }), row: 52, told: true)
@@ -472,7 +477,7 @@ struct SetupPlace: View {
     private var breaks: some View {
         let on = model.store.settings.schoolHolidays
         return VStack(alignment: .leading, spacing: Jos.s4) {
-            JosSwitch(look: .string, text: "School holidays", words: ("Known", "Off"),
+            JosSwitch(look: .string, text: tr("School holidays"), words: (tr("Known"), tr("Off")),
                       on: Binding(get: { on }, set: { model.store.settings.schoolHolidays = $0; model.refreshSchool() }))
             if on { SchoolPicker() }
         }
@@ -483,20 +488,20 @@ struct SetupPlace: View {
         let dates = model.store.schoolDates, style = Date.FormatStyle().weekday(.abbreviated).day().month(.abbreviated)
         return VStack(alignment: .leading, spacing: Jos.s4) {
             if model.reading {
-                Speck("Reading")
+                Speck(tr("Reading"))
             } else if !model.schoolNote.isEmpty {
-                JosWrong(text: model.schoolNote, note: "Pick another") { picking = true }
+                JosWrong(text: model.schoolNote, note: tr("Pick another")) { picking = true }
             } else {
-                JosButton(text: dates.isEmpty ? "Pick a PDF" : "Read another", done: "Pick it", wait: 0.4) { picking = true }
+                JosButton(text: dates.isEmpty ? tr("Pick a PDF") : tr("Read another"), done: tr("Pick it"), wait: 0.4) { picking = true }
             }
             if !dates.isEmpty {
-                JosTicks(name: "School dates", items: dates.map { date in
-                    let when = date.start == date.end ? date.start.formatted(style) : "\(date.start.formatted(style)) to \(date.end.formatted(style))"
+                JosTicks(name: tr("School dates"), items: dates.map { date in
+                    let when = date.start == date.end ? date.start.formatted(style) : tr("{1} to {2}", date.start.formatted(style), date.end.formatted(style))
                     return JosTick(id: date.id, text: date.title, note: when, done: date.on)
                 }) { tick, on in
                     if let k = model.store.schoolDates.firstIndex(where: { $0.id == tick.id }) { model.store.schoolDates[k].on = on }
                 }
-                JosButton(text: "Forget them", done: "Gone", wait: 0.8) {
+                JosButton(text: tr("Forget them"), done: tr("Gone"), wait: 0.8) {
                     model.store.schoolDates = []
                     model.store.schoolFile = ""
                 }
@@ -511,18 +516,18 @@ struct SetupPlace: View {
     private var thinks: some View {
         let off = model.store.thinking.off, partner = model.store.settings.partnerName
         return VStack(alignment: .leading, spacing: Jos.s4) {
-            JosTicks(name: "Rules", items: Think.rules.map {
-                JosTick(id: $0.id, text: $0.id == "partner" && !partner.isEmpty ? "For \(partner)" : $0.name, note: $0.note, done: !off.contains($0.id))
+            JosTicks(name: tr("Rules"), items: Think.rules.map {
+                JosTick(id: $0.id, text: $0.id == "partner" && !partner.isEmpty ? tr("For {1}", partner) : $0.name, note: $0.note, done: !off.contains($0.id))
             }) { tick, on in
                 if on { model.store.thinking.off.remove(tick.id); model.store.thinking.skips[tick.id] = nil } else { model.store.thinking.off.insert(tick.id) }
             }
             if case .away(let why) = Thinker.state {
                 VStack(alignment: .leading, spacing: Jos.s1) {
-                    Words("Rules only", quiet: true)
-                    Fact("The phone's model: \(why)")
+                    Words(tr("Rules only"), quiet: true)
+                    Fact(tr("The phone's model: {1}", why))
                 }
             } else {
-                JosSwitch(look: .string, text: "Guesses", words: ("Thinks along", "Rules only"),
+                JosSwitch(look: .string, text: tr("Guesses"), words: (tr("Thinks along"), tr("Rules only")),
                           on: Binding(get: { model.store.thinking.guesses }, set: { model.store.thinking.guesses = $0; if $0 { model.think() } }))
             }
         }
@@ -531,15 +536,15 @@ struct SetupPlace: View {
     @ViewBuilder
     private func calendars(_ chosen: Binding<Set<String>>) -> some View {
         if !model.hasCalendarAccess {
-            JosWrong(text: "No calendar", note: "Allow it") {
+            JosWrong(text: tr("No calendar"), note: tr("Allow it")) {
                 // Never asked: the phone asks now. After a no, only its Settings can.
                 if model.calendarUnasked { Task { await model.allowCalendars() } }
                 else if let url = URL(string: UIApplication.openSettingsURLString) { UIApplication.shared.open(url) }
             }
         } else if model.calendars.isEmpty {
-            Speck("None")
+            Speck(tr("None"))
         } else {
-            JosTicks(name: "Calendars", items: model.calendars.map {
+            JosTicks(name: tr("Calendars"), items: model.calendars.map {
                 JosTick(id: $0.id, text: $0.title, note: $0.source, done: chosen.wrappedValue.contains($0.id))
             }) { tick, done in
                 if done { chosen.wrappedValue.insert(tick.id) } else { chosen.wrappedValue.remove(tick.id) }
@@ -554,7 +559,7 @@ private struct TripWords: View {
     var save: (String) -> Void
 
     var body: some View {
-        JosWrite(name: "Words", text: $text, size: 24)
+        JosWrite(name: tr("Words"), text: $text, size: 24)
             .onChange(of: text) { _, new in save(new) }
     }
 }
