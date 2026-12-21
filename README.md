@@ -1,17 +1,17 @@
-# Berry
+# MindBerries
 
 An iPhone app and widget that does the noticing for a few areas of family life,
 so they stop living in one person's head.
 
 It covers three things:
 
-- **Work trips.** Berry reads your work calendar, picks out the trips, and checks
+- **Work trips.** MindBerries reads your work calendar, picks out the trips, and checks
   each one against the family calendar, your own kid duties and the school
   holidays. Every trip stays on the radar until your partner knows about it and
   each clash has cover.
 - **Kids schedule.** The weekly fixtures (school runs, sports, lessons) with who
   does each one. Yours show up on the widget and get a reminder 45 minutes before.
-- **Holiday planning.** Each school holiday has a status and a lead time. Berry
+- **Holiday planning.** Each school holiday has a status and a lead time. MindBerries
   raises it when planning should start and keeps it there until it is booked or
   you decide to stay home.
 
@@ -23,7 +23,7 @@ with a cord: turn to choose, pull to do it.
   written and ready. You send it yourself. Claude is the first choice; ChatGPT,
   Gemini, Copilot, Perplexity, Grok and Le Chat can be picked instead.
 - **Write to your partner** opens the messaging app with a draft about a trip or
-  a clash. You send it yourself. WhatsApp, Messages or Telegram; Berry cannot
+  a clash. You send it yourself. WhatsApp, Messages or Telegram; MindBerries cannot
   read any of them.
 - **Done** and **Not needed** settle it.
 
@@ -34,11 +34,11 @@ school holidays of the country and place you pick on it, looked up at
 openholidaysapi.org.
 
 The manual, with pictures: [joskedemax.com/berry/guide](https://joskedemax.com/berry/guide/).
-What Berry does with your data: [privacy](https://joskedemax.com/berry/privacy/).
+What MindBerries does with your data: [privacy](https://joskedemax.com/berry/privacy/).
 
 ## Build it
 
-The app is called Berry on the phone. The project and its targets keep
+The app is called MindBerries on the phone. The project and its targets keep
 their first name, Family Radar.
 
 You need a Mac with Xcode 15 or newer and [XcodeGen](https://github.com/yonaskolb/XcodeGen).
@@ -70,24 +70,24 @@ A paid developer account removes that limit.
 
 To look around first without your calendars, tap **Example family** under the
 first questions, or **Look around with an example family** at the end of Set up.
-Berry is then filled with a family that is not yours, and nothing of it is kept.
+MindBerries is then filled with a family that is not yours, and nothing of it is kept.
 **Leave the example** brings back what is yours. In the simulator the launch
 argument `-demo` does the same.
 
-Berry speaks English and Dutch: Dutch when it stands before English in the
+MindBerries speaks English and Dutch: Dutch when it stands before English in the
 languages of the phone. Every Dutch word is in
 `Packages/RadarCore/Sources/RadarCore/Dutch.swift`, and a test fails when a text
-in the code has none. Berry began with one family in Flanders, so the rules read
+in the code has none. MindBerries began with one family in Flanders, so the rules read
 event titles in Dutch and English.
 
 It is for the iPhone only, folding ones included.
 
-Berry is free. At the end of Set up it can show a line to thank its maker with a gift (`App/Thanks.swift`).
+MindBerries is free. At the end of Set up it can show a line to thank its maker with a gift (`App/Thanks.swift`).
 That line only shows when the App Store has those gifts for the app, so a build of your own never shows it.
 
 ## First use
 
-1. **The first questions.** The first time Berry opens, the string holds six
+1. **The first questions.** The first time MindBerries opens, the string holds six
    questions: your calendars, who you plan with, how you write to them, where
    questions go, the school holidays of where you live, and reminders. Each one
    can be changed later under **Set up**.
@@ -97,7 +97,7 @@ That line only shows when the App Store has those gifts for the app, so a build 
    it a plan, or add a holiday of your own on an empty stretch.
 4. **Trips**: check that the detected trips are right. Mark day trips by hand, or
    add a word to the trip words under Set up.
-5. Add the **Berry** widget to the Home Screen or Lock Screen.
+5. Add the **MindBerries** widget to the Home Screen or Lock Screen.
 
 ## How it is put together
 

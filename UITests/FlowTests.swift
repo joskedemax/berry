@@ -738,7 +738,7 @@ final class FlowTests: XCTestCase {
             return on
         }
         // The calendars: read, and then which ones.
-        _ = ask("Your calendars", "Let Berry read")
+        _ = ask("Your calendars", "Let MindBerries read")
         shot("first-2-calendars")
         let work = app.otherElements["Work calendars"].buttons["Work, Example"], family = app.otherElements["Family calendars"].buttons["Family, Example"]
         XCTAssertTrue(work.waitForExistence(timeout: 4), "it asks which calendars")
@@ -748,7 +748,7 @@ final class FlowTests: XCTestCase {
         XCTAssertEqual(app.otherElements["Family calendars"].buttons["Family, Example"].value as? String, "Ticked")
         press("Done")
         wait(1.2)
-        XCTAssertFalse(button("Your calendars, Berry reads them, it never writes").exists, "the row says what was answered")
+        XCTAssertFalse(button("Your calendars, MindBerries reads them, it never writes").exists, "the row says what was answered")
         // A partner, and their name.
         _ = ask("Who you plan with", "A partner")
         write(app.textFields["Their name"], "Robin", "the line for their name")

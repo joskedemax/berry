@@ -95,7 +95,7 @@ struct Wire {
     var left: [Bool] { (0..<3).map { k in items.contains { $0.open && $0.view == k } } }
     /// The range the first thing that needs you is in.
     var home: Int { open.first?.view ?? 0 }
-    var head: String { !loaded ? "Berry" : open.isEmpty ? tr("All clear") : open.count == 1 ? tr("1 needs you") : tr("{1} need you", open.count) }
+    var head: String { !loaded ? "MindBerries" : open.isEmpty ? tr("All clear") : open.count == 1 ? tr("1 needs you") : tr("{1} need you", open.count) }
 
     /// What needs you comes first, and what you took care of today keeps its place there.
     /// Then what is planned and what was taken care of before, by the day.
@@ -323,7 +323,7 @@ struct WireView: View {
     private var list: [Wire.Item] { wire.list(view) }
     /// With nothing to show: two calm lines.
     private var calm: (String, String)? {
-        !wire.loaded ? (tr("Open Berry"), tr("Nothing yet")) : list.isEmpty ? (tr("Nothing planned"), Wire.spans[view]) : nil
+        !wire.loaded ? (tr("Open MindBerries"), tr("Nothing yet")) : list.isEmpty ? (tr("Nothing planned"), Wire.spans[view]) : nil
     }
 
     var body: some View {

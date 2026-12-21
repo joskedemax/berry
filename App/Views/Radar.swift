@@ -775,7 +775,7 @@ struct RadarPlace: View {
     }
 
     /// What the dial of an opened berry offers: more than done. The assistant you picked gets a question with
-    /// what Berry knows, your partner a few words in the messaging app you picked. You send them yourself.
+    /// what MindBerries knows, your partner a few words in the messaging app you picked. You send them yourself.
     private func choices(_ berry: Berry, _ all: [Horizon]) -> [Launch] {
         let settings = model.store.settings, partner = settings.partnerName.trimmingCharacters(in: .whitespaces)
         var list: [Launch] = []

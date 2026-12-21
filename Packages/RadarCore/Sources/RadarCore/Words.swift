@@ -1,14 +1,14 @@
 import Foundation
 
-/// The words of Berry stand in English in the code, where they are used. `tr` says them in the language of
-/// the phone when Berry knows it: Dutch so far. "{1}" is where the first thing goes, "{2}" the second.
+/// The words of MindBerries stand in English in the code, where they are used. `tr` says them in the language of
+/// the phone when MindBerries knows it: Dutch so far. "{1}" is where the first thing goes, "{2}" the second.
 public enum Lang {
     /// The words in use. Nil is English, as written.
     static var words: [String: String]? = pick(Locale.preferredLanguages)
 
     public static var dutch: Bool { words != nil }
 
-    /// The first language the phone prefers that Berry knows.
+    /// The first language the phone prefers that MindBerries knows.
     static func pick(_ preferred: [String]) -> [String: String]? {
         for tag in preferred {
             let code = tag.lowercased()

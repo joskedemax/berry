@@ -1,4 +1,4 @@
-# How Berry is checked
+# How MindBerries is checked
 
 One command runs everything:
 
@@ -68,7 +68,7 @@ Each one runs on both layouts, unless it says so.
 
 ## How a test finds something that is drawn
 
-Most of Berry is drawn: a string, a ring, a dial. A drawing has no parts a test, or VoiceOver, could find.
+Most of MindBerries is drawn: a string, a ring, a dial. A drawing has no parts a test, or VoiceOver, could find.
 So every drawn control lays `JosParts` over itself: one part for each thing, where it is drawn, with what it
 says and what it stands on. A part takes no touch: a tap at its place goes through to the drawing, which is
 what a finger does too.

@@ -1,7 +1,7 @@
 import Foundation
 
 // What leaves the app, and only when you send it yourself: a few words for your partner, ready in
-// WhatsApp, and a question for Claude with what Berry knows around it. Nothing here sends anything.
+// WhatsApp, and a question for Claude with what MindBerries knows around it. Nothing here sends anything.
 // It writes the words, and the link that carries them into the other app, where you read them first.
 
 public enum Reach {
@@ -77,7 +77,7 @@ public enum Reach {
 
     // MARK: A question for Claude
 
-    /// One thing on the radar, and what Berry knows around it.
+    /// One thing on the radar, and what MindBerries knows around it.
     public struct Matter: Sendable {
         public var what: String
         public var about: String
@@ -129,10 +129,10 @@ public enum Reach {
         "signup": tr("Help me list what to sign up for, and when sign-up opens."),
     ]
 
-    /// The question, written so Claude can start without Berry: the thing, what you want, and what is around it.
+    /// The question, written so Claude can start without MindBerries: the thing, what you want, and what is around it.
     public static func question(_ matter: Matter, calendar: Calendar = .current) -> String {
         let today = matter.today.formatted(Date.FormatStyle(locale: (Lang.dutch ? Tongue.dutch : Tongue.english).locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.wide).day().month(.wide).year())
-        var lines = [tr("This is from Berry, the planner I keep for our family. Help me with one thing on it."), ""]
+        var lines = [tr("This is from MindBerries, the planner I keep for our family. Help me with one thing on it."), ""]
         lines.append(tr("The thing: {1} ({2}).", matter.what, matter.about))
         lines.append(tr("What I want: ") + (asks[matter.kind] ?? tr("Help me get this done: break it into steps, and do what you can now.")))
         lines.append("")
@@ -150,7 +150,7 @@ public enum Reach {
             if all.count > most { lines.append(tr("- and {1} more", all.count - most)) }
         }
         some(tr("Planned in the days ahead:"), matter.planned, 10)
-        some(tr("Also still open in Berry:"), matter.open, 12)
+        some(tr("Also still open in MindBerries:"), matter.open, 12)
         lines.append("")
         lines.append(tr("Ask me first what you need to know, then help me get it done."))
         return lines.joined(separator: "\n")
@@ -196,7 +196,7 @@ public enum Reach {
 
     /// The assistants most people use. Only a link that is known to put the question in the box and leave
     /// the sending to you carries it. The others open on a new chat, with the question copied: some of
-    /// their links send a question at once, and Berry sends nothing by itself.
+    /// their links send a question at once, and MindBerries sends nothing by itself.
     public static let assistants: [Assistant] = [
         Assistant(id: "claude", name: "Claude", base: "https://claude.ai/new", filled: "https://claude.ai/new?q="),
         Assistant(id: "chatgpt", name: "ChatGPT", base: "https://chatgpt.com/"),
@@ -219,7 +219,7 @@ public enum Reach {
         "US": "1", "ZA": "27",
     ]
 
-    /// What a number of that country starts with, or nothing when Berry does not know the country.
+    /// What a number of that country starts with, or nothing when MindBerries does not know the country.
     public static func home(_ country: String) -> String { dial[country.uppercased()] ?? "" }
 
     /// A number the way WhatsApp wants it: digits only, with the country in front. One that starts

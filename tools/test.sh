@@ -1,5 +1,5 @@
 #!/bin/zsh
-# Everything that checks Berry, in one go. What each part covers is in docs/testing.md.
+# Everything that checks MindBerries, in one go. What each part covers is in docs/testing.md.
 #
 #   tools/test.sh              all of it: the logic, the flows on both layouts, the touch tests
 #   tools/test.sh core         the logic only (seconds)

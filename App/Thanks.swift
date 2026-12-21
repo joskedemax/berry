@@ -2,7 +2,7 @@ import StoreKit
 import SwiftUI
 import RadarCore
 
-/// A gift to the maker: Berry is free, and whoever wants to can give something at the end of Set up.
+/// A gift to the maker: MindBerries is free, and whoever wants to can give something at the end of Set up.
 /// The gifts are in-app purchases that are used up at once; nothing is unlocked by them. Their names and prices
 /// come from the App Store. When the store has none (not set up yet, or no network) the line is not there at all.
 @MainActor
@@ -14,7 +14,7 @@ final class Thanks: ObservableObject {
     }
 
     /// The gifts as they are named in App Store Connect, small to large.
-    static let ids = ["berry.thanks.small", "berry.thanks.medium", "berry.thanks.large"]
+    static let ids = ["mindberries.thanks.small", "mindberries.thanks.medium", "mindberries.thanks.large"]
 
     @Published private(set) var gifts: [Gift] = []
     /// The gift that was given since the page opened.
@@ -41,7 +41,7 @@ final class Thanks: ObservableObject {
         gifts = sorted.map { Gift(id: $0.id, name: $0.displayName, price: $0.displayPrice) }
     }
 
-    /// The store's own sheet asks and confirms; Berry only hears how it ended.
+    /// The store's own sheet asks and confirms; MindBerries only hears how it ended.
     func give(_ gift: Gift, with purchase: PurchaseAction) async {
         guard let product = products[gift.id] else {
             if Self.example { given = gift.id }

@@ -85,7 +85,7 @@ final class ReachTests: XCTestCase {
         XCTAssertEqual(Reach.number("0612345678", home: Reach.home("NL")), "31612345678")
         XCTAssertEqual(Reach.number("Alex"), "")
         XCTAssertEqual(Reach.number("123"), "")
-        // A number written the way it is at home, in a country Berry does not know: no guess is made.
+        // A number written the way it is at home, in a country MindBerries does not know: no guess is made.
         XCTAssertEqual(Reach.number("0470 12 34 56", home: Reach.home("XX")), "")
 
         XCTAssertEqual(Reach.whatsapp("Past dat?", to: "+32 470 12 34 56")?.absoluteString, "https://wa.me/32470123456?text=Past%20dat%3F")

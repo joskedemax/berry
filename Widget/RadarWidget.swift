@@ -122,7 +122,7 @@ struct StandWidget: Widget {
         StaticConfiguration(kind: "BerryStand", provider: StandProvider()) { entry in
             StandWidgetView(entry: entry)
         }
-        .configurationDisplayName(tr("Berry, on the stand"))
+        .configurationDisplayName(tr("MindBerries, on the stand"))
         .description(tr("Today as a string under the sky. The sun is now."))
         .supportedFamilies([.systemSmall, .systemMedium])
         // The sky belongs to it: StandBy keeps it.
@@ -144,7 +144,7 @@ struct RadarWidget: Widget {
         StaticConfiguration(kind: "RadarWidget", provider: WireProvider()) { entry in
             WireWidgetView(entry: entry)
         }
-        .configurationDisplayName("Berry")
+        .configurationDisplayName("MindBerries")
         .description(tr("What needs you, what is taken care of and what is planned: in the days, the weeks or the months ahead."))
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
         .contentMarginsDisabled()

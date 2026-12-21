@@ -53,7 +53,7 @@ final class HomeScreenTests: XCTestCase {
     func testStand() throws { try place(3, "91-stand") }
     func testStandWide() throws { try place(4, "92-stand-wide") }
 
-    /// Adds the widget on the given page of Berry's widgets: the three sizes of the radar come first, then the stand's two.
+    /// Adds the widget on the given page of MindBerries' widgets: the three sizes of the radar come first, then the stand's two.
     private func place(_ page: Int, _ name: String) throws {
         func at(_ x: Double, _ y: Double) -> XCUICoordinate { board.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
         try? FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
@@ -72,9 +72,9 @@ final class HomeScreenTests: XCTestCase {
         Thread.sleep(forTimeInterval: 2)
         let search = board.searchFields["Search Widgets"]
         search.tap()
-        search.typeText("Berry")
+        search.typeText("MindBerries")
         Thread.sleep(forTimeInterval: 2)
-        board.cells["Berry"].firstMatch.tap()
+        board.cells["MindBerries"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 2.5)
         for _ in 0..<page {
             at(330, 420).press(forDuration: 0.05, thenDragTo: at(40, 420))
@@ -110,16 +110,16 @@ final class HomeScreenTests: XCTestCase {
         shot("82-gallery")
         let search = board.searchFields["Search Widgets"]
         search.tap()
-        search.typeText("Berry")
+        search.typeText("MindBerries")
         Thread.sleep(forTimeInterval: 2)
         shot("83-search")
-        board.cells["Berry"].firstMatch.tap()
+        board.cells["MindBerries"].firstMatch.tap()
         Thread.sleep(forTimeInterval: 2.5)
         shot("84-pick")
         // The third page is the large one.
-        board.buttons["Berry, Berry"].firstMatch.swipeLeft()
+        board.buttons["MindBerries, MindBerries"].firstMatch.swipeLeft()
         Thread.sleep(forTimeInterval: 1)
-        board.buttons["Berry, Berry"].firstMatch.swipeLeft()
+        board.buttons["MindBerries, MindBerries"].firstMatch.swipeLeft()
         Thread.sleep(forTimeInterval: 1)
         shot("85-large")
         board.buttons[" Add Widget"].tap()

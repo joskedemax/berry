@@ -2,7 +2,7 @@ import Foundation
 
 /// Files shared between the app and the widget through the app group.
 public enum Storage {
-    public static let appGroup = "group.com.joskedemax.familyradar"
+    public static let appGroup = "group.com.joskedemax.mindberries"
 
     public static var directory: URL {
         #if canImport(Darwin)

@@ -9,10 +9,10 @@
       "familyShareable" : false,
       "internalID" : "B3RR7A11",
       "localizations" : [
-        { "description" : "A small thank you to the maker of Berry.", "displayName" : "A berry", "locale" : "en_US" },
-        { "description" : "Een klein bedankje voor de maker van Berry.", "displayName" : "Een bes", "locale" : "nl" }
+        { "description" : "A small thank you to the maker of MindBerries.", "displayName" : "A berry", "locale" : "en_US" },
+        { "description" : "Een klein bedankje voor de maker van MindBerries.", "displayName" : "Een bes", "locale" : "nl" }
       ],
-      "productID" : "berry.thanks.small",
+      "productID" : "mindberries.thanks.small",
       "referenceName" : "Thanks, a berry",
       "type" : "Consumable"
     },
@@ -21,10 +21,10 @@
       "familyShareable" : false,
       "internalID" : "B3RR7A12",
       "localizations" : [
-        { "description" : "A thank you to the maker of Berry.", "displayName" : "A handful", "locale" : "en_US" },
-        { "description" : "Een bedankje voor de maker van Berry.", "displayName" : "Een handvol", "locale" : "nl" }
+        { "description" : "A thank you to the maker of MindBerries.", "displayName" : "A handful", "locale" : "en_US" },
+        { "description" : "Een bedankje voor de maker van MindBerries.", "displayName" : "Een handvol", "locale" : "nl" }
       ],
-      "productID" : "berry.thanks.medium",
+      "productID" : "mindberries.thanks.medium",
       "referenceName" : "Thanks, a handful",
       "type" : "Consumable"
     },
@@ -33,10 +33,10 @@
       "familyShareable" : false,
       "internalID" : "B3RR7A13",
       "localizations" : [
-        { "description" : "A big thank you to the maker of Berry.", "displayName" : "A basket", "locale" : "en_US" },
-        { "description" : "Een groot bedankje voor de maker van Berry.", "displayName" : "Een mandje", "locale" : "nl" }
+        { "description" : "A big thank you to the maker of MindBerries.", "displayName" : "A basket", "locale" : "en_US" },
+        { "description" : "Een groot bedankje voor de maker van MindBerries.", "displayName" : "Een mandje", "locale" : "nl" }
       ],
-      "productID" : "berry.thanks.large",
+      "productID" : "mindberries.thanks.large",
       "referenceName" : "Thanks, a basket",
       "type" : "Consumable"
     }

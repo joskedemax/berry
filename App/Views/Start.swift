@@ -36,8 +36,8 @@ struct StartPlace: View {
             }
         }
         var list = [
-            StartStep(id: "calendar", name: tr("Your calendars"), about: tr("Berry reads them, it never writes"), choices: [
-                Launch(kind: .done, name: tr("Let Berry read"), note: tr("Your phone asks you once")),
+            StartStep(id: "calendar", name: tr("Your calendars"), about: tr("MindBerries reads them, it never writes"), choices: [
+                Launch(kind: .done, name: tr("Let MindBerries read"), note: tr("Your phone asks you once")),
                 Launch(kind: .skip, name: tr("Not now"), note: tr("The string stays empty until you do")),
             ]),
             StartStep(id: "partner", name: tr("Who you plan with"), about: tr("Trips get told, pickups get shared"), choices: [
@@ -49,12 +49,12 @@ struct StartPlace: View {
             list.append(StartStep(id: "writes", name: tr("How you write to them"), about: tr("A draft opens there, you send it"),
                                   choices: each(Reach.messengers.map { ($0.id, $0.name, $0.note) })))
         }
-        list.append(StartStep(id: "asks", name: tr("Where questions go"), about: tr("An assistant gets what Berry knows"), choices: each(Reach.assistants.map {
+        list.append(StartStep(id: "asks", name: tr("Where questions go"), about: tr("An assistant gets what MindBerries knows"), choices: each(Reach.assistants.map {
             ($0.id, $0.name, $0.carries ? tr("Question ready, you send it") : $0.opens ? tr("Question copied, you paste it") : tr("Your phone asks which app"))
         })))
-        list.append(StartStep(id: "school", name: tr("School holidays"), about: tr("So Berry knows when school is out"), choices: [
+        list.append(StartStep(id: "school", name: tr("School holidays"), about: tr("So MindBerries knows when school is out"), choices: [
             Launch(kind: .done, name: tr("Pick where"), note: tr("A country, then a place")),
-            Launch(kind: .skip, name: tr("No school"), note: tr("Berry leaves them out")),
+            Launch(kind: .skip, name: tr("No school"), note: tr("MindBerries leaves them out")),
         ]))
         list.append(StartStep(id: "remind", name: tr("Reminders"), about: tr("A word when something needs you"), choices: [
             Launch(kind: .done, name: tr("Remind me"), note: tr("Your phone asks you once")),
@@ -83,7 +83,7 @@ struct StartPlace: View {
         case "school":
             return !settings.schoolHolidays ? tr("No school holidays") : settings.schoolPlace.isEmpty ? tr("Not picked yet") : settings.schoolPlace
         default:
-            return settings.notificationsEnabled ? tr("Berry reminds you") : tr("Berry stays quiet")
+            return settings.notificationsEnabled ? tr("MindBerries reminds you") : tr("MindBerries stays quiet")
         }
     }
 
@@ -121,7 +121,7 @@ struct StartPlace: View {
                 } else {
                     let loud = short ? 48.0 : 64.0
                     VStack(alignment: .leading, spacing: Jos.s2) {
-                        Fact("Berry")
+                        Fact("MindBerries")
                         Text(tr("Start")).font(Jos.font(loud)).tracking(-0.055 * loud).foregroundStyle(sky.lit ? Jos.nightInk : Jos.ink)
                             .accessibilityAddTraits(.isHeader)
                         Fact(count)

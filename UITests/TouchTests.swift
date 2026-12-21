@@ -362,7 +362,7 @@ final class TouchTests: XCTestCase {
             wait(1.6)
         }
         // The calendars: read, and then it asks which ones.
-        open("Your calendars, Berry reads them, it never writes")
+        open("Your calendars, MindBerries reads them, it never writes")
         shot("101-dial")
         pull()
         shot("102-which")
@@ -377,13 +377,13 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Who you plan with, Just you"].exists)
         XCTAssertFalse(app.buttons["How you write to them, A draft opens there, you send it"].exists, "alone there is nobody to write to")
         // Another assistant.
-        open("Where questions go, An assistant gets what Berry knows")
+        open("Where questions go, An assistant gets what MindBerries knows")
         at(141, 380).tap()
         wait(0.6)
         shot("104-assistant")
         pull()
         XCTAssertTrue(app.buttons["Where questions go, Questions go to ChatGPT"].exists)
-        open("School holidays, So Berry knows when school is out")
+        open("School holidays, So MindBerries knows when school is out")
         at(141, 380).tap()
         wait(0.6)
         pull()

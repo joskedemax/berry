@@ -1,7 +1,7 @@
 import XCTest
 @testable import RadarCore
 
-/// The words of Berry: English as the code has it, Dutch from one list. The last test reads the code itself,
+/// The words of MindBerries: English as the code has it, Dutch from one list. The last test reads the code itself,
 /// so a new text without its Dutch fails here and not on somebody's phone.
 final class WordsTests: XCTestCase {
     override class func setUp() { Lang.pin("en") }

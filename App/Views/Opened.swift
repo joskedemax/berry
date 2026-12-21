@@ -421,14 +421,14 @@ struct SetupPlace: View {
     var body: some View {
         VStack(alignment: .leading, spacing: Jos.s5) {
             fields
-            // The questions Berry started with, once more: on the string, where they were.
+            // The questions MindBerries started with, once more: on the string, where they were.
             JosWord(tr("Ask the first questions again")) { model.startAgain(); nav.go(.radar) }
             // A look around with a family that is not yours, and the way back to your own.
             JosWord(model.example ? tr("Leave the example") : tr("Look around with an example family")) {
                 model.lookAround(!model.example)
                 nav.go(.radar)
             }
-            // Berry is free. A gift to its maker, for whoever wants to.
+            // MindBerries is free. A gift to its maker, for whoever wants to.
             ThanksWords(thanks: thanks)
         }
         .task { await thanks.load() }
@@ -449,7 +449,7 @@ struct SetupPlace: View {
                      model.store.schoolDates.isEmpty ? tr("school calendar") : model.store.schoolFile) { school },
             JosField("thinks", tr("{1} rules", Think.rules.count - model.store.thinking.off.count), tr("thinks ahead")) { thinks },
             JosField("remind", settings.notificationsEnabled ? tr("Reminds you") : tr("Stays quiet"), tr("reminders")) {
-                // Turned on, the phone asks once whether Berry may.
+                // Turned on, the phone asks once whether MindBerries may.
                 JosSwitch(look: .string, text: tr("Reminders"), on: Binding(get: { settings.notificationsEnabled }, set: { on in
                     if on { Task { await model.allowReminders() } } else { model.store.settings.notificationsEnabled = false }
                 }))

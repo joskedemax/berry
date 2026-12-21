@@ -62,14 +62,14 @@ final class AppModel: ObservableObject {
     /// The phone was never asked about the calendar: it can still be asked here. After a no, only Settings can.
     var calendarUnasked: Bool { !Demo.isOn && service.unasked }
 
-    /// The phone asks, once, whether Berry may read the calendar.
+    /// The phone asks, once, whether MindBerries may read the calendar.
     func allowCalendars() async {
         if Demo.isOn { hasCalendarAccess = true; calendars = Demo.calendars; return }
         if !service.hasAccess { _ = await service.requestAccess() }
         reloadEvents()
     }
 
-    /// The phone asks, once, whether Berry may remind you.
+    /// The phone asks, once, whether MindBerries may remind you.
     func allowReminders() async {
         store.settings.notificationsEnabled = true
         if Demo.isOn { return }

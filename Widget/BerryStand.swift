@@ -283,7 +283,7 @@ struct StandFace: View {
         if let berry { return (berry.title, wire.brief(berry)) }
         if let next { return (next.row.what, when(next)) }
         if let berry = wire.open.first { return (berry.title, wire.brief(berry)) }
-        return wire.loaded ? (tr("All clear"), wire.holiday) : (tr("Open Berry"), tr("Nothing yet"))
+        return wire.loaded ? (tr("All clear"), wire.holiday) : (tr("Open MindBerries"), tr("Nothing yet"))
     }
 
     private func lines(_ title: String, _ fact: String, _ look: StandLook) -> some View {
