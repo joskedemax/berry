@@ -13,6 +13,15 @@ struct FamilyRadarApp: App {
             fflush(stdout)
             exit(0)
         }
+        // `-wake YES` does once what the phone does when it wakes the app while it is away, says what came of it, and stops.
+        if UserDefaults.standard.bool(forKey: "wake") {
+            Task { @MainActor in
+                let asked = AppModel.askToWake(), read = AppModel.wake()
+                print("wake: \(read.map { "\($0) events read" } ?? "left as it was"); the phone: \(asked)")
+                fflush(stdout)
+                exit(0)
+            }
+        }
         Thanks.watch()
     }
 
@@ -26,10 +35,13 @@ struct FamilyRadarApp: App {
                     .task { await model.start() }
                     .onChange(of: scenePhase) { _, phase in
                         if phase == .active { model.reloadEvents() }
+                        if phase == .background { AppModel.askToWake() }
                     }
                     .modifier(Fit())
             }
         }
+        // While the app is away the phone wakes it now and then, to read the calendar again.
+        .backgroundTask(.appRefresh(AppModel.wakeID)) { await AppModel.wake() }
     }
 }
 

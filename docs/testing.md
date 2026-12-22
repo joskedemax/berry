@@ -33,6 +33,11 @@ Screen. `UITests/StoreTests.swift` gives a gift with the simulator playing the A
 purchase. Run it by name: `xcodebuild … -only-testing:FamilyRadarUITests/StoreTests test`. The real App Store is
 not in any test.
 
+No test sees the reading of the calendar while the app is away: only an iPhone wakes an app for that, and the
+simulator refuses the request. `-wake YES` runs by hand, once, what the phone would run, prints what came of it and
+what the phone answered to the request, and stops: `xcrun simctl launch --console <simulator>
+com.joskedemax.mindberries -wake YES`. Without a set-up app or without the calendar it says `left as it was`.
+
 ## The flows
 
 Each one runs on both layouts, unless it says so.

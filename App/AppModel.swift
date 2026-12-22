@@ -1,3 +1,4 @@
+import BackgroundTasks
 import EventKit
 import RadarCore
 import SwiftUI
@@ -21,6 +22,7 @@ final class AppModel: ObservableObject {
         store = Demo.isOn ? Demo.store : Storage.loadStore()
         // A country to start from: the one the phone is set to.
         if store.settings.country.isEmpty { store.settings.country = Locale.current.region?.identifier ?? "" }
+        Self.live = self
     }
 
     var engine: RadarEngine { RadarEngine(store: store, events: events) }
@@ -94,7 +96,7 @@ final class AppModel: ObservableObject {
         store.settings.started = false
     }
 
-    func reloadEvents() {
+    func reloadEvents(thinking: Bool = true) {
         // The widget may have taken care of something while the app was away.
         if !Demo.isOn, let saved = Storage.savedStore(), saved != store { store = saved }
         refreshSchool()
@@ -104,7 +106,39 @@ final class AppModel: ObservableObject {
         let wanted = store.settings.workCalendarIDs.union(store.settings.familyCalendarIDs)
         events = service.events(in: wanted)
         publish()
-        think()
+        if thinking { think() }
+    }
+
+    // MARK: While the app is away
+
+    /// The name the phone knows the reread by. It also stands in Info.plist.
+    static let wakeID = "com.joskedemax.mindberries.refresh"
+    /// The model the screen works with, when there is one.
+    private static weak var live: AppModel?
+
+    /// Asks the phone to wake the app now and then while it is away. The phone picks the moments:
+    /// never within the hour, more often for an app that is opened often, not at all when
+    /// Background App Refresh is off. Says what the phone answered.
+    @discardableResult
+    static func askToWake() -> String {
+        guard !Demo.isOn else { return "example" }
+        let request = BGAppRefreshTaskRequest(identifier: wakeID)
+        request.earliestBeginDate = Date().addingTimeInterval(3600)
+        do { try BGTaskScheduler.shared.submit(request); return "asked" } catch { return "\(error)" }
+    }
+
+    /// The phone woke the app while it was away: the calendar is read again, and the widget and the reminders
+    /// follow. Says how many events it read, or nothing when it left everything as it was: in the example,
+    /// before the first questions are answered, without the calendar, and when what is saved cannot be read
+    /// just now. An empty answer is never written over what the widget shows.
+    @discardableResult
+    static func wake() -> Int? {
+        askToWake()
+        guard !Demo.isOn, Storage.savedStore() != nil else { return nil }
+        let model = live ?? AppModel()
+        guard model.store.settings.started, model.service.hasAccess else { return nil }
+        model.reloadEvents(thinking: false)
+        return model.events.count
     }
 
     // MARK: School
