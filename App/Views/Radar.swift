@@ -159,7 +159,7 @@ struct RadarBook {
             case .kidDuty: one(tr("Who does {1}?", name), tr("{1}, you are away", day), tr("{1} is covered", name), tr("No cover needed"))
             case .familyEvent: one(tr("{1} without you", name), tr("{1}, you are away", day), tr("{1} is sorted", name), tr("No clash"))
             case .schoolHoliday:
-                let holiday = String(name.dropFirst(7))
+                let holiday = Reach.holiday(in: name)
                 one(tr("Away during {1}", holiday), "\(trip.title), \(day)", tr("{1} is sorted", holiday), tr("Not a problem"))
             }
         }
@@ -571,6 +571,9 @@ struct RadarPlace: View {
     @Environment(\.scenePhase) private var phase
     /// Words that go out by the share sheet, when the app for them is not there or the phone is to ask which.
     @State private var sharing: String?
+    /// What the phone's model made of the question about an opened berry, while the dial stood there.
+    /// Not ready when the cord is pulled: the question goes with the thing alone.
+    @State private var shaped: [String: Thinker.Shaped] = [:]
 
     var body: some View {
         GeometryReader { geo in
@@ -652,6 +655,12 @@ struct RadarPlace: View {
             if now == .background, sky.out != nil { taken = nil; sky.settle() }
         }
         .onChange(of: nav.place) { if taken != nil { shut() } }
+        // A berry is opened: the phone's model looks at the question that may go out, before the cord is pulled.
+        .task(id: taken) {
+            let all = RadarBook(model).horizons
+            guard let id = taken, let berry = all.flatMap({ $0.stops.flatMap(\.berries) }).first(where: { $0.id == id }) else { return }
+            if let made = await Outward.shape(berry, model, all), !Task.isCancelled { shaped[id] = made }
+        }
         .onAppear {
             sim.act = { berry, done, skip in act(berry, done, skip) }
             let far = UserDefaults.standard.integer(forKey: "far"), on = UserDefaults.standard.integer(forKey: "stop")
@@ -774,12 +783,12 @@ struct RadarPlace: View {
         .padding(.top, high <= 712 ? Jos.s3 : Jos.s4)
     }
 
-    /// What the dial of an opened berry offers: more than done. The assistant you picked gets a question with
-    /// what MindBerries knows, your partner a few words in the messaging app you picked. You send them yourself.
+    /// What the dial of an opened berry offers: more than done. The assistant you picked gets a question about
+    /// that one thing, your partner a few words in the messaging app you picked. You send them yourself.
     private func choices(_ berry: Berry, _ all: [Horizon]) -> [Launch] {
         let settings = model.store.settings, partner = settings.partnerName.trimmingCharacters(in: .whitespaces)
         var list: [Launch] = []
-        if Outward.question(berry, model, all) != nil {
+        if Outward.question(berry, model) != nil {
             let assistant = Reach.assistant(settings.assistant)
             list.append(Launch(kind: .ask, name: assistant.ask, note: assistant.note))
         }
@@ -807,7 +816,7 @@ struct RadarPlace: View {
             sky.rest()
             sim.toggle(cord, gone: choice.kind == .skip)
         case .ask:
-            guard let question = Outward.question(berry, model, all) else { return shut() }
+            guard let question = Outward.question(berry, model, shaped[berry.id]) else { return shut() }
             // With no app of its own to open, the sun draws back and the phone asks which app gets the question.
             leave(sun) { Outward.ask(question, model) { taken = nil; home(); sharing = question } }
         case .write:

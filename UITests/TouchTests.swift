@@ -379,7 +379,7 @@ final class TouchTests: XCTestCase {
         XCTAssertTrue(app.buttons["Who you plan with, Just you"].exists)
         XCTAssertFalse(app.buttons["How you write to them, A draft opens there, you send it"].exists, "alone there is nobody to write to")
         // Another assistant.
-        open("Where questions go, An assistant gets what MindBerries knows")
+        open("Where questions go, An assistant gets what you ask, no more")
         at(141, 380).tap()
         wait(0.6)
         shot("104-assistant")

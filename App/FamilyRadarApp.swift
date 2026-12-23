@@ -269,7 +269,7 @@ struct RootView: View {
         // `-reach /tmp/reach.txt` writes down what would go out to Claude and to WhatsApp for every berry,
         // a moment later, when the calendar has been read. For a look in the simulator.
         if let path = UserDefaults.standard.string(forKey: "reach") {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { try? Outward.report(model).write(toFile: path, atomically: true, encoding: .utf8) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { Task { try? await Outward.report(model).write(toFile: path, atomically: true, encoding: .utf8) } }
         }
         if let place = Place(rawValue: UserDefaults.standard.integer(forKey: "tab")) { nav.place = place }
         if UserDefaults.standard.bool(forKey: "sky") { sky.stay = true; sky.touch(UserDefaults.standard.object(forKey: "hue") == nil ? 1.3 : UserDefaults.standard.double(forKey: "hue")) }

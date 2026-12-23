@@ -56,9 +56,62 @@ enum Thinker {
         #endif
         return nil
     }
+
+    /// What the phone's model makes of a question before it goes out.
+    struct Shaped: Equatable {
+        /// The other things of the same occasion the question cannot do without. Three at most, often none.
+        var around: [String] = []
+        /// What you want, in one sentence. Only used for a thing no rule has words for.
+        var want = ""
+    }
+
+    /// Why the model gave no answer the last time, for the report of `-reach`.
+    @MainActor static var trouble = ""
+
+    /// Shapes the question about one thing, on the phone: which of the other things of the same occasion it
+    /// cannot do without, and what you want. The other things are only read here. What is not picked does not go out.
+    /// Nil when the model could not be asked: then the question goes with the thing alone.
+    @MainActor static func shape(what: String, about: String, others: [String], dutch: Bool) async -> Shaped? {
+        #if canImport(FoundationModels)
+        if #available(iOS 26.0, *), state == .ready {
+            let session = LanguageModelSession(instructions: """
+                A parent is about to ask an assistant for help with ONE thing from the family planner. You get that thing \
+                and a numbered list of other things that belong to the same trip, event or holiday. Texts can be Dutch or English. \
+                First: pick the lines the assistant cannot do without to help with this one thing. Leave out a line that \
+                only says the same, or that the help does not depend on. When in doubt, leave it out. Pick three at most; \
+                none is a good answer. \
+                Second: write in one short sentence what help the parent wants with the thing, in the first person, \
+                in \(dutch ? "Dutch" : "English"), like: Help me pick a present and tell me where to get it in time.
+                """)
+            let list = others.enumerated().map { "\($0.offset + 1). \($0.element)" }.joined(separator: "\n")
+            do {
+                let answer = try await session.respond(to: "The thing: \(what) (\(about)).\n\nThe other things:\n\(list.isEmpty ? "none" : list)", generating: QuestionShape.self)
+                var seen = Set<Int>()
+                let picked = answer.content.lines.filter { $0 >= 1 && $0 <= others.count && seen.insert($0).inserted }.prefix(3)
+                let want = answer.content.want.trimmingCharacters(in: .whitespacesAndNewlines)
+                // A sentence, not a story and not a list: anything else is left out, and the usual words stand.
+                let fits = want.count >= 8 && want.count <= 160 && !want.contains("\n")
+                return Shaped(around: picked.map { others[$0 - 1] }, want: fits ? want : "")
+            } catch {
+                trouble = "\(error)"
+                return nil
+            }
+        }
+        #endif
+        return nil
+    }
 }
 
 #if canImport(FoundationModels)
+@available(iOS 26.0, *)
+@Generable
+struct QuestionShape {
+    @Guide(description: "The numbers of the lines the assistant cannot do without for this thing. Empty when none. At most three.")
+    var lines: [Int]
+    @Guide(description: "One short sentence, first person, that says what help the parent wants with the thing")
+    var want: String
+}
+
 @available(iOS 26.0, *)
 @Generable
 struct Guess {

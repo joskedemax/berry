@@ -1,7 +1,7 @@
 import Foundation
 
 // What leaves the app, and only when you send it yourself: a few words for your partner, ready in
-// WhatsApp, and a question for Claude with what MindBerries knows around it. Nothing here sends anything.
+// WhatsApp, and a question for Claude about one thing and no more. Nothing here sends anything.
 // It writes the words, and the link that carries them into the other app, where you read them first.
 
 public enum Reach {
@@ -23,7 +23,14 @@ public enum Reach {
 
     private static func name(_ clash: Conflict) -> String {
         let title = clash.title.replacingOccurrences(of: ": ", with: ", ")
-        return clash.kind == .schoolHoliday && title.hasPrefix("During ") ? String(title.dropFirst(7)) : title
+        return clash.kind == .schoolHoliday ? holiday(in: title) : title
+    }
+
+    /// The name of the school holiday in what a clash with one is called: "During Winter break" in English,
+    /// "Tijdens Kerstvakantie" when MindBerries speaks Dutch. The word in front goes, in either language.
+    public static func holiday(in title: String) -> String {
+        for lead in [tr("During {1}", ""), "During "] where title.hasPrefix(lead) { return String(title.dropFirst(lead.count)) }
+        return title
     }
 
     private static func away(_ trip: Trip, _ tongue: Tongue, _ calendar: Calendar) -> String {
@@ -77,35 +84,43 @@ public enum Reach {
 
     // MARK: A question for Claude
 
-    /// One thing on the radar, and what MindBerries knows around it.
+    /// One thing on the radar, and no more around it than the question needs.
     public struct Matter: Sendable {
         public var what: String
         public var about: String
         /// A rule of `Think`, or "plan", "book" or "cover".
         public var kind: String
         public var today: Date
-        public var partner: String
-        /// The country you live in, by its English name. Rules and papers differ from one to the next.
+        /// The country you live in, named in the language of the question. Only said for a kind where it matters.
         public var country: String
-        public var kids: [String]
-        /// What is planned in the days ahead, one line each.
-        public var planned: [String]
-        /// What else still needs you, one line each.
-        public var open: [String]
+        /// How many kids there are, only said for a kind where it matters. Never their names:
+        /// where a name matters it stands in the thing itself.
+        public var kids: Int
+        /// What you want, in one sentence, for a kind no rule has words for.
+        public var want: String
+        /// The few other things on the radar that touch this one, one line each. Three at most go out.
+        public var around: [String]
 
-        public init(what: String, about: String, kind: String, today: Date, partner: String = "", country: String = "",
-                    kids: [String] = [], planned: [String] = [], open: [String] = []) {
+        public init(what: String, about: String, kind: String, today: Date, country: String = "", kids: Int = 0,
+                    want: String = "", around: [String] = []) {
             self.what = what
             self.about = about
             self.kind = kind
             self.today = today
-            self.partner = partner
             self.country = country
             self.kids = kids
-            self.planned = planned
-            self.open = open
+            self.want = want
+            self.around = around
         }
     }
+
+    /// A rule has its own words for what you want with this kind of thing.
+    public static func hasWords(for kind: String) -> Bool { asks[kind] != nil }
+
+    /// The kinds where it matters where you live: rules, papers, prices and places differ by country.
+    static let byCountry: Set<String> = ["plan", "book", "camp", "ids", "signup", "schoolyear", "daycare"]
+    /// The kinds where it matters how many kids there are.
+    static let byKids: Set<String> = ["plan", "book", "camp", "ids", "daycare", "sitter", "pack", "signup", "schoolyear"]
 
     /// What you want from Claude, by the kind of thing it is.
     static let asks: [String: String] = [
@@ -129,28 +144,24 @@ public enum Reach {
         "signup": tr("Help me list what to sign up for, and when sign-up opens."),
     ]
 
-    /// The question, written so Claude can start without MindBerries: the thing, what you want, and what is around it.
+    /// The question, written so Claude can start without MindBerries: the thing, what you want, the day, and
+    /// only what this kind of thing needs beside that. No names of your partner or the kids, and nothing of the
+    /// rest of the radar but the few lines that touch this thing.
     public static func question(_ matter: Matter, calendar: Calendar = .current) -> String {
         let today = matter.today.formatted(Date.FormatStyle(locale: (Lang.dutch ? Tongue.dutch : Tongue.english).locale, calendar: calendar, timeZone: calendar.timeZone).weekday(.wide).day().month(.wide).year())
-        var lines = [tr("This is from MindBerries, the planner I keep for our family. Help me with one thing on it."), ""]
-        lines.append(tr("The thing: {1} ({2}).", matter.what, matter.about))
-        lines.append(tr("What I want: ") + (asks[matter.kind] ?? tr("Help me get this done: break it into steps, and do what you can now.")))
+        let want = matter.want.trimmingCharacters(in: .whitespacesAndNewlines)
+        var lines = [tr("The thing: {1} ({2}).", matter.what, matter.about)]
+        lines.append(tr("What I want: ") + (asks[matter.kind] ?? (want.isEmpty ? tr("Help me get this done: break it into steps, and do what you can now.") : want)))
         lines.append("")
         var home = tr("Today is {1}.", today)
-        if !matter.country.isEmpty { home += tr(" We live in {1}.", matter.country) }
-        if !matter.partner.isEmpty { home += tr(" My partner is {1}.", matter.partner) }
-        if matter.kids.count == 1 { home += tr(" Our kid is {1}.", matter.kids[0]) }
-        if matter.kids.count > 1 { home += tr(" Our kids are {1} and {2}.", matter.kids.dropLast().joined(separator: ", "), matter.kids[matter.kids.count - 1]) }
+        if byCountry.contains(matter.kind), !matter.country.isEmpty { home += tr(" We live in {1}.", matter.country) }
+        if byKids.contains(matter.kind), matter.kids > 0 { home += matter.kids == 1 ? tr(" We have one kid.") : tr(" We have {1} kids.", matter.kids) }
         lines.append(home)
-        func some(_ title: String, _ all: [String], _ most: Int) {
-            guard !all.isEmpty else { return }
+        if !matter.around.isEmpty {
             lines.append("")
-            lines.append(title)
-            lines += all.prefix(most).map { "- " + $0 }
-            if all.count > most { lines.append(tr("- and {1} more", all.count - most)) }
+            lines.append(tr("Around it:"))
+            lines += matter.around.prefix(3).map { "- " + $0 }
         }
-        some(tr("Planned in the days ahead:"), matter.planned, 10)
-        some(tr("Also still open in MindBerries:"), matter.open, 12)
         lines.append("")
         lines.append(tr("Ask me first what you need to know, then help me get it done."))
         return lines.joined(separator: "\n")

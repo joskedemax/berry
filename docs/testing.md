@@ -38,6 +38,11 @@ simulator refuses the request. `-wake YES` runs by hand, once, what the phone wo
 what the phone answered to the request, and stops: `xcrun simctl launch --console <simulator>
 com.joskedemax.mindberries -wake YES`. Without a set-up app or without the calendar it says `left as it was`.
 
+What leaves the app is read, not tapped: `-demo -reach /tmp/reach.txt` writes down, for every berry that hangs, the
+words for your partner and the question for the assistant as they would go out, and which things of the same
+occasion the phone's model is offered to pick from. The simulator's model says it is there and fails on every
+answer, so the report shows the question as it goes without it, and at the end why the model gave none.
+
 ## The flows
 
 Each one runs on both layouts, unless it says so.

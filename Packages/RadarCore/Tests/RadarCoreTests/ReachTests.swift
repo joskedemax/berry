@@ -53,23 +53,53 @@ final class ReachTests: XCTestCase {
                        "I'm away during Kerstvakantie (Client visit Berlin, Tuesday 29 December to Thursday 31 December). Shall we look at how to cover those days?")
     }
 
-    func testTheQuestionForClaudeStandsOnItsOwn() {
+    func testTheQuestionForClaudeHoldsTheThingAndNoMore() {
         let matter = Reach.Matter(what: "A present for Lars", about: "Lars 40, in 6 days", kind: "present", today: date(2026, 12, 19, 9),
-                                  partner: "Alex", kids: ["Sam", "Noor"], planned: ["Today: Swimming, 9:00"],
-                                  open: (1...14).map { "Thing \($0) (soon)" })
+                                  country: "Belgium", kids: 2)
+        // A present: the thing, what you want and the day. Where you live and the kids do not come into it.
+        XCTAssertEqual(Reach.question(matter, calendar: cal), """
+            The thing: A present for Lars (Lars 40, in 6 days).
+            What I want: Help me pick a present. Ask who it is for and what they like, then give me a few ideas I can still get in time.
+
+            Today is Saturday, 19 December 2026.
+
+            Ask me first what you need to know, then help me get it done.
+            """)
+        // A holiday to plan: there the country and the number of kids matter. Never their names.
+        let plan = Reach.question(Reach.Matter(what: "Plan Spring break", about: "it starts on 15 February", kind: "plan", today: date(2026, 12, 19, 9),
+                                               country: "Belgium", kids: 2), calendar: cal)
+        XCTAssertTrue(plan.contains("Today is Saturday, 19 December 2026. We live in Belgium. We have 2 kids."))
+        XCTAssertTrue(Reach.question(Reach.Matter(what: "A babysitter", about: "Dinner, today", kind: "sitter", today: date(2026, 12, 19, 9), country: "Belgium", kids: 1), calendar: cal)
+            .contains("Today is Saturday, 19 December 2026. We have one kid."))
+    }
+
+    func testOnlyWhatTouchesTheThingGoesAlong() {
+        // What the phone's model picked goes along, three lines at most.
+        let matter = Reach.Matter(what: "Plan Spring break", about: "it starts on 15 February", kind: "plan", today: date(2026, 12, 19, 9),
+                                  around: ["Conference Lisbon (you leave on 16 February)", "Two", "Three", "Four"])
         let text = Reach.question(matter, calendar: cal)
-        XCTAssertTrue(text.contains("The thing: A present for Lars (Lars 40, in 6 days)."))
-        XCTAssertTrue(text.contains("What I want: Help me pick a present."))
-        XCTAssertTrue(text.contains("Today is Saturday, 19 December 2026. My partner is Alex. Our kids are Sam and Noor."))
-        XCTAssertTrue(text.contains("Planned in the days ahead:\n- Today: Swimming, 9:00"))
-        // A long list is cut, and says so.
-        XCTAssertTrue(text.contains("- Thing 12 (soon)\n- and 2 more"))
-        XCTAssertFalse(text.contains("Thing 13"))
-        // A kind no rule knows still asks for something.
-        let other = Reach.question(Reach.Matter(what: "Call the plumber", about: "tomorrow", kind: "model", today: date(2026, 12, 19)), calendar: cal)
-        XCTAssertTrue(other.contains("What I want: Help me get this done"))
-        XCTAssertFalse(other.contains("Planned in the days ahead"))
-        XCTAssertFalse(other.contains("My partner"))
+        XCTAssertTrue(text.contains("Around it:\n- Conference Lisbon (you leave on 16 February)\n- Two\n- Three\n\nAsk me first"))
+        XCTAssertFalse(text.contains("Four"))
+        // A kind no rule knows asks for something all the same: in the words made for it, or else the usual ones.
+        let plain = Reach.question(Reach.Matter(what: "Call the plumber", about: "tomorrow", kind: "model", today: date(2026, 12, 19)), calendar: cal)
+        XCTAssertTrue(plain.contains("What I want: Help me get this done"))
+        XCTAssertFalse(plain.contains("Around it:"))
+        let made = Reach.question(Reach.Matter(what: "Call the plumber", about: "tomorrow", kind: "model", today: date(2026, 12, 19),
+                                               want: "Help me find a plumber who can come this week."), calendar: cal)
+        XCTAssertTrue(made.contains("What I want: Help me find a plumber who can come this week."))
+        // A rule's own words stand, whatever was made beside them.
+        let ruled = Reach.question(Reach.Matter(what: "Pack", about: "Camp, in 3 days", kind: "pack", today: date(2026, 12, 19), want: "Something else."), calendar: cal)
+        XCTAssertTrue(ruled.contains("What I want: Make me a packing list for it."))
+    }
+
+    func testTheHolidayOfAClashHasNoWordInFront() {
+        XCTAssertEqual(Reach.holiday(in: "During Winter break"), "Winter break")
+        XCTAssertEqual(Reach.holiday(in: "School show"), "School show")
+        Lang.pin("nl")
+        defer { Lang.pin("en") }
+        // In Dutch the word in front is one letter longer: nothing of it stays, and no space either.
+        XCTAssertEqual(Reach.holiday(in: "Tijdens Kerstvakantie"), "Kerstvakantie")
+        XCTAssertEqual(Reach.holiday(in: "During Winter break"), "Winter break")
     }
 
     func testTheLinksCarryTheWordsWhole() throws {
@@ -133,12 +163,15 @@ final class ReachTests: XCTestCase {
         XCTAssertEqual(Reach.messenger("gone").id, "whatsapp")
     }
 
-    func testTheQuestionSaysWhereYouLive() {
+    func testTheQuestionSaysWhereYouLiveWhenItMatters() {
         let matter = Reach.Matter(what: "Are the ID cards still valid?", about: "Summer, in 6 weeks", kind: "ids", today: date(2026, 12, 19, 9), country: "Portugal")
         let text = Reach.question(matter, calendar: cal)
         XCTAssertTrue(text.contains("Today is Saturday, 19 December 2026. We live in Portugal."))
         XCTAssertTrue(text.contains("renew our ID cards and passports"))
         XCTAssertFalse(text.contains("Belgium"))
+        // For a present it does not matter.
+        let present = Reach.question(Reach.Matter(what: "A present", about: "Party, in 2 days", kind: "present", today: date(2026, 12, 19, 9), country: "Portugal"), calendar: cal)
+        XCTAssertFalse(present.contains("Portugal"))
     }
 
     func testAnOlderSaveHasNoNumber() throws {

@@ -49,7 +49,7 @@ struct StartPlace: View {
             list.append(StartStep(id: "writes", name: tr("How you write to them"), about: tr("A draft opens there, you send it"),
                                   choices: each(Reach.messengers.map { ($0.id, $0.name, $0.note) })))
         }
-        list.append(StartStep(id: "asks", name: tr("Where questions go"), about: tr("An assistant gets what MindBerries knows"), choices: each(Reach.assistants.map {
+        list.append(StartStep(id: "asks", name: tr("Where questions go"), about: tr("An assistant gets what you ask, no more"), choices: each(Reach.assistants.map {
             ($0.id, $0.name, $0.carries ? tr("Question ready, you send it") : $0.opens ? tr("Question copied, you paste it") : tr("Your phone asks which app"))
         })))
         list.append(StartStep(id: "school", name: tr("School holidays"), about: tr("So MindBerries knows when school is out"), choices: [
